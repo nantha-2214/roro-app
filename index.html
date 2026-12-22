@@ -518,7 +518,7 @@ td.nocol{color:var(--mut);font-weight:700;width:1%;white-space:nowrap}
       <div class="row"><button type="button" class="b red" id="dGps">Use my GPS location</button><span class="fix" id="dFix">No location yet</span></div>
       <div style="margin-top:10px"><label for="dPin">Or paste a Google Maps pin / coordinates</label><input id="dPin" placeholder="e.g. 3.0738, 101.5183 or a maps.google link"><div class="hint">In Google Maps: hold your finger on the blue dot, then copy the coordinates shown. GPS saved in a camera photo is also read automatically.</div></div>
      </div>
-     <div class="locp" id="dPaneText" hidden><label for="dLocTxt">Delivery location</label><textarea id="dLocTxt" rows="2" placeholder="Lot / building, road, area, landmark — e.g. Lot 12, Jalan Perusahaan 3, beside the guardhouse"></textarea></div>
+     <div class="locp" id="dPaneText" hidden><label for="dLocSame">Delivery location</label><select id="dLocSame"><option value="same">Same As Above (site address)</option><option value="type">Key in address</option></select><div class="hint" id="dLocSameHint" style="margin-top:6px"></div><textarea id="dLocTxt" aria-label="Delivery location" hidden style="margin-top:8px" rows="2" placeholder="Lot / building, road, area, landmark — e.g. Lot 12, Jalan Perusahaan 3, beside the guardhouse"></textarea></div>
     </div>
     <div class="full match" id="dMatch" hidden></div>
     <div class="full"><div class="photo"><label style="margin-bottom:8px">Chopped & signed DO (proof of delivery)</label>
@@ -883,7 +883,12 @@ function renderSettings(){
 }
 
 /* ---------- delivery form ---------- */
-const dW=locWidget('d',p=>suggestCustomer(p),true); /* GPS off for now on New RORO delivery: typed location only */
+const dW=locWidget('d',p=>suggestCustomer(p),true);
+{const sel=$('dLocSame'),hint=$('dLocSameHint'),txt=$('dLocTxt'),addr=$('dAddr'),baseValue=dW.value,baseReset=dW.reset;
+ const sync=()=>{const same=sel.value==='same';txt.hidden=same;const a=addr.value.trim();hint.textContent=same?(a?'Uses the site address: '+a:'Type the site address above first.'):'';hint.hidden=!same};
+ sel.addEventListener('change',()=>{sync();if(sel.value==='type')txt.focus()});addr.addEventListener('input',sync);
+ dW.value=()=>sel.value==='same'?(addr.value.trim()?{text:addr.value.trim(),src:'same'}:null):baseValue();
+ dW.reset=()=>{baseReset();sel.value='same';sync()};sync();} /* GPS off for now on New RORO delivery: typed location only */
 function lorryNorm(v){return (v||'').trim().toUpperCase().replace(/\s+/g,' ')}
 function fillLorries(){const dl=$('lorryList');if(dl)dl.innerHTML=S.lorries.map(l=>`<option value="${esc(l.no)}"></option>`).join('');
  for(const id of ['dLorry','cLorry']){const e=$(id);if(e&&!e.value){const last=localStorage.getItem('roro:lastLorry');if(last)e.value=last;else if(S.lorries.length===1)e.value=S.lorries[0].no}}}
