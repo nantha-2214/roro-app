@@ -863,7 +863,7 @@ function renderPays(){
  if(f==='unpaid')list=un;if(f==='cod')list=un.filter(j=>j.payType!=='Terms');if(f==='terms')list=un.filter(j=>j.payType==='Terms');if(f==='paid')list=all.filter(j=>payOf(j).status==='paid');
  list.sort((a,b)=>termsDue(a)-termsDue(b));
  $('pTable').tBodies[0].innerHTML=list.length?list.map((j,ix)=>{const p=payOf(j),d=termsDue(j),late=p.status!=='paid'&&d<now;
-  return `<tr><td class="nocol">${ix+1}</td><td>${esc(j.doNo)}</td><td>${esc(j.customerName)}</td>${phoneOK()?`<td>${esc(phoneOf(j.customerId))}</td>`:''}<td>${esc(j.payType||'COD')}</td><td>${rm(j.amount)}</td><td style="${late?'color:var(--warn);font-weight:700':''}">${fmtD(d)}</td><td>${p.status==='paid'?`<span class="tag paid">PAID</span> ${fmtD(p.paidAt)}${p.method?' · '+esc(p.method):''}`:'<span class="tag unpaid">UNPAID</span>'}</td><td><button class="b alt sm" data-job="${esc(j.id)}">${p.status==='paid'?'View':'Confirm payment'}</button></td></tr>`}).join(''):'<tr><td colspan="9" class="empty">Nothing here.</td></tr>';
+  return `<tr><td class="nocol">${ix+1}</td><td>${esc(j.doNo)}</td><td>${esc(j.customerName)}</td>${phoneOK()?`<td>${esc(phoneOf(j.customerId))}</td>`:''}<td>${esc(j.payType||'COD')}</td><td>${rm(j.amount??p.amount)}</td><td style="${late?'color:var(--warn);font-weight:700':''}">${fmtD(d)}</td><td>${p.status==='paid'?`<span class="tag paid">PAID</span> ${fmtD(p.paidAt)}${p.method?' · '+esc(p.method):''}`:'<span class="tag unpaid">UNPAID</span>'}</td><td><button class="b alt sm" data-job="${esc(j.id)}">${p.status==='paid'?'View':'Confirm payment'}</button></td></tr>`}).join(''):'<tr><td colspan="9" class="empty">Nothing here.</td></tr>';
 }
 function renderCusts(){
  const q=$('cq').value.trim().toLowerCase();
@@ -972,7 +972,7 @@ function drawJob(){
  const gap=j.deliveryLoc&&j.collectLoc?fmtM(dist(j.deliveryLoc,j.collectLoc)):null;
  $('jBody').innerHTML=`
  <div class="tl"><div class="on"><b>Delivered</b> ${fmtDT(j.deliveredAt)} · ${esc(nm(j.deliveredBy))}</div><div class="${j.status==='collected'?'on':''}"><b>${j.status==='collected'?'Collected':'Collect by'}</b> ${j.status==='collected'?fmtDT(j.collectedAt)+' · '+esc(nm(j.collectedBy))+' → '+esc(j.siteName):fmtD(j.dueAt)+' <span class="day '+s.cls+'" style="font-size:15px;display:inline">'+esc(s.small)+'</span>'}</div><div class="${p.status==='paid'?'on':''}"><b>${p.status==='paid'?'Paid':'Payment'}</b> ${p.status==='paid'?fmtD(p.paidAt)+' · '+esc(p.method||'')+' · confirmed by '+esc(nm(p.confirmedBy)):'Not confirmed yet'}</div></div>
- <dl><dt>Customer</dt><dd>${esc(j.customerName)}${phoneOf(j.customerId)?' · '+esc(phoneOf(j.customerId)):''}</dd><dt>Address</dt><dd>${esc(j.address)||'–'}</dd><dt>Bin</dt><dd>${esc(j.binNo)} · ${esc(j.binSize)}</dd><dt>Lorry</dt><dd>${esc(j.lorryNo)||'–'}${j.collectLorryNo&&j.collectLorryNo!==j.lorryNo?' (collected by '+esc(j.collectLorryNo)+')':''}</dd><dt>Signed by</dt><dd>${esc(j.signedBy)||'–'}</dd><dt>Payment</dt><dd>${esc(j.payType)} · ${rm(j.amount)}${j.payType==='Terms'?' · due '+fmtD(termsDue(j)):''}</dd>
+ <dl><dt>Customer</dt><dd>${esc(j.customerName)}${phoneOf(j.customerId)?' · '+esc(phoneOf(j.customerId)):''}</dd><dt>Address</dt><dd>${esc(j.address)||'–'}</dd><dt>Bin</dt><dd>${esc(j.binNo)} · ${esc(j.binSize)}</dd><dt>Lorry</dt><dd>${esc(j.lorryNo)||'–'}${j.collectLorryNo&&j.collectLorryNo!==j.lorryNo?' (collected by '+esc(j.collectLorryNo)+')':''}</dd><dt>Signed by</dt><dd>${esc(j.signedBy)||'–'}</dd><dt>Payment</dt><dd>${esc(j.payType)} · ${rm(j.amount??p.amount)}${j.payType==='Terms'?' · due '+fmtD(termsDue(j)):''}${p.status==='paid'&&p.amount!=null?' · received '+rm(p.amount):''}</dd>
  <dt>Delivery location</dt><dd>${locLine(j.deliveryLoc,j.deliveryLocText)}</dd><dt>Collection location</dt><dd>${j.status==='collected'?locLine(j.collectLoc,j.collectLocText)+(gap?` <span class="hint">· ${gap} from delivery point</span>`:''):'–'}</dd><dt>Notes</dt><dd>${esc([j.notes,j.collectNotes].filter(Boolean).join(' / '))||'–'}</dd></dl>
  <div class="grid"><div><label>Signed DO</label>${imgs(j.doPhotoIds,j.doPhotoId,'Signed DO')}</div><div><label>At collection</label>${imgs(j.collectPhotoIds,j.collectPhotoId,'Collection photo')}</div></div>
  ${isAdmin()?`<form id="fPay" class="loc"><h3>Payment confirmation</h3><div class="grid">
@@ -985,7 +985,12 @@ function drawJob(){
  ${isAdmin()?`<button class="b alt" id="jDel">Delete job</button>`:''}`;
  if(isAdmin()){$('pStatus').value=p.status||'unpaid';if(p.method)$('pMethod').value=p.method;$('pAmt').value=p.amount??j.amount??'';$('pRef').value=p.ref||'';
   $('fPay').addEventListener('submit',async e=>{e.preventDefault();const st=$('pStatus').value;
-   try{await S.db.doc('payments/'+j.id).set({status:st,method:$('pMethod').value,amount:$('pAmt').value===''?null:+$('pAmt').value,ref:$('pRef').value.trim(),paidAt:st==='paid'?(p.paidAt||Date.now()):null,confirmedBy:S.me,confirmedAt:Date.now()});toast('Payment saved')}catch(err){toast(err?.code==='invalid_argument'?'Only Editors can confirm payments':'Could not save')}});
+   const amt=$('pAmt').value===''?null:+$('pAmt').value,btn=e.submitter||$('fPay').querySelector('button');if(btn){btn.disabled=true;btn.textContent='Saving…'}
+   try{await S.db.doc('payments/'+j.id).set({status:st,method:$('pMethod').value,amount:amt,ref:$('pRef').value.trim(),paidAt:st==='paid'?(p.paidAt||Date.now()):null,confirmedBy:S.me,confirmedAt:Date.now()});
+    if(amt!=null&&(j.amount==null||j.amount===''))await S.db.doc('jobs/'+j.id).update({amount:amt});
+    toast(st==='paid'?'Payment saved: '+rm(amt)+' received':'Payment saved as unpaid');drawJob()}
+   catch(err){toast('Could not save payment: '+(err?.message||err?.code||'error'))}
+   finally{if(btn&&btn.isConnected){btn.disabled=false;btn.textContent='Save payment'}}});
   $('jDel').addEventListener('click',async()=>{if(!await ask('Delete DO '+j.doNo+'? This cannot be undone.'))return;await S.db.doc('jobs/'+j.id).delete();S.db.doc('payments/'+j.id).delete().catch(()=>{});$('dlgJob').close()});
  }
 }
