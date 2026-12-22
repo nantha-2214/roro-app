@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1a56db">
-<title>RORO Delivery & Collection</title><meta name="roro-build" content="8b3b48f26f"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="RORO"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script>/* RORO shared backend (Supabase) for the GitHub Pages copy.
+<title>RORO Delivery & Collection</title><meta name="roro-build" content="6d2907ccfb"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="RORO"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script>/* RORO shared backend (Supabase) for the GitHub Pages copy.
    Gives the app the same calls it uses inside Claude (db, user, assets, downloads),
    with username + password log-in and Driver / Admin / Boss levels.
    The database itself enforces the levels (row level security + a guard trigger). */
@@ -560,10 +560,13 @@ table th{border-bottom:1.5px solid var(--line)}
 @media(max-width:720px){.homebtn{min-height:50px;padding:0 20px 0 14px;font-size:17px;gap:10px}.homebtn svg{width:24px;height:24px}}
 @media(min-width:721px){.homebtn{min-height:46px;padding:0 18px 0 12px;font-size:16px}.homebtn svg{width:22px;height:22px}nav a[data-v=board]{--c:#15803d}}
 #home[data-mode=menu] #modeHead{display:none}
+/* Settings: section titles in blue */
+#v-settings h2,#v-settings h3{color:#2563eb!important}
+@media(prefers-color-scheme:dark){#v-settings h2,#v-settings h3{color:#60a5fa!important}}
 /* New RORO delivery: key fields in light green */
-#dCust,#dCustNew,#dDo,#dBin,#dSize,#dPay,#dAmtSel,#dAmt{background:#dcfce7!important;color:#14532d!important;border-color:#86efac!important;font-weight:600}
-#dCustNew::placeholder,#dDo::placeholder,#dBin::placeholder,#dAmt::placeholder{color:#4d7c5f!important;font-weight:500}
-#dCust option,#dSize option,#dPay option,#dAmtSel option{background:#fff;color:#111}
+#dCust,#dDo,#dBin,#dSize,#dPay,#dAmtSel,#dAmt,#dLorry,#dAddr,#dPhone{background:#dcfce7!important;color:#14532d!important;border-color:#86efac!important;font-weight:600}
+#dDo::placeholder,#dBin::placeholder,#dAmt::placeholder,#dAddr::placeholder{color:#4d7c5f!important;font-weight:500}
+#dCust option,#dSize option,#dPay option,#dAmtSel option,#dLorry option{background:#fff;color:#111}
 /* thick yellow line on top of the title bar */
 html body>header,html body header{border-top:8px solid #facc15!important}
 /* Save = green, Delete / Remove = red */
@@ -680,11 +683,11 @@ html body>header,html body header{border-top:8px solid #facc15!important}
     <div><label for="dDo">DO number</label><input id="dDo" required placeholder="DO-"></div>
     <div><label for="dBin">RORO Bin No.</label><input id="dBin" required placeholder="e.g. RB-014"></div>
     <div><label for="dSize">Bin size</label><select id="dSize"></select></div>
+    <div><label for="dPay">Payment</label><select id="dPay"><option value="COD">COD</option><option value="Terms">Terms</option></select></div>
+    <div><label for="dAmtSel">Amount (RM)</label><select id="dAmtSel"><option value="">— Choose amount —</option><option value="other">Other — key in</option></select><input id="dAmt" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Key in amount, e.g. 380" aria-label="Amount (RM), key in" hidden style="margin-top:8px"></div>
     <div><label for="dLorry">Lorry number</label><select id="dLorry"></select></div>
     <div class="full"><label for="dAddr">Site address</label><input id="dAddr" placeholder="Street, area, town"></div>
     <div data-phone hidden><label for="dPhone">Customer phone <span class="hint">(admin & boss only)</span></label><input id="dPhone" type="tel" inputmode="tel"></div>
-    <div><label for="dPay">Payment</label><select id="dPay"><option value="COD">COD</option><option value="Terms">Terms</option></select></div>
-    <div><label for="dAmtSel">Amount (RM)</label><select id="dAmtSel"><option value="">— Choose amount —</option><option value="other">Other — key in</option></select><input id="dAmt" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Key in amount, e.g. 380" aria-label="Amount (RM), key in" hidden style="margin-top:8px"></div>
     <div><label for="dSign">Signed by (customer rep)</label><input id="dSign" placeholder="Name on DO"></div>
     <div><label for="dHire">Hire days before collection</label><input id="dHire" type="number" min="1" max="30" value="7"></div>
     <div class="full loc" id="dLoc">
