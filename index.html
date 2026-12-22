@@ -465,6 +465,89 @@ td.nocol{color:var(--mut);font-weight:700;width:1%;white-space:nowrap}
 .view>.homebtn{display:flex;width:max-content;position:sticky;top:calc(var(--hh,0px) + 10px);z-index:4;box-shadow:0 4px 14px rgba(0,0,0,.55)}
 .modehead{position:sticky;top:var(--hh,0px);z-index:4;background:var(--bg);padding:10px 0}
 .modehead .homebtn{box-shadow:0 4px 14px rgba(0,0,0,.55)}
+
+/* ===== Polish layer: softer, rounder, balanced (phone + laptop) ===== */
+:root{--card:light-dark(#ffffff,#15171c);--soft:light-dark(#f4f6fb,#1b1e25);--line:light-dark(#e1e5ee,#2a2f3a);--bg:light-dark(#eef1f7,#0d0f13);--r:14px;--sh:0 1px 2px rgba(0,0,0,.08),0 6px 18px rgba(15,23,42,.08)}
+body{background:var(--bg)}
+body>header{background:linear-gradient(120deg,#122a6e 0%,#1d43a8 60%,#2554c7 100%)!important;box-shadow:0 6px 20px rgba(18,42,110,.25)}
+body>header .top h1{letter-spacing:-.01em}
+body>header .role{border-radius:999px;padding:3px 10px}
+#roroOut{border-radius:999px!important}
+/* inputs and buttons */
+input,select,textarea{border-radius:10px;border:1.5px solid var(--line);background:var(--card);transition:border-color .15s,box-shadow .15s}
+input:focus,select:focus,textarea:focus{outline:0;border-color:#2563eb;box-shadow:0 0 0 3px rgba(37,99,235,.25)}
+button.b,a.b,label.b,.wa{border-radius:10px;transition:filter .15s,transform .1s}
+button.b:hover,label.b:hover,.wa:hover{filter:brightness(1.08)}button.b:active,label.b:active,.wa:active{transform:translateY(1px)}
+button.b.red,label.b.red{background:linear-gradient(180deg,#2563eb,#1d4ed8);border-color:#1d4ed8;box-shadow:0 4px 12px rgba(29,78,216,.28)}
+.wa{border-radius:10px;box-shadow:0 3px 10px rgba(31,143,78,.25)}
+.seg{border:1.5px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}
+.seg button.on{background:#1d4ed8;color:#fff}
+/* cards and panels */
+form.card,.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:var(--sh)}
+.loc{border:1.5px solid var(--line);border-radius:var(--r);background:var(--soft)}
+.photo{border:1.5px dashed color-mix(in srgb,#2563eb 45%,var(--line));border-radius:var(--r);background:var(--soft)}
+.match,.note{border-radius:12px}
+.alert{border-radius:16px;background:linear-gradient(120deg,#c81e3a,#e4002b);box-shadow:0 8px 22px rgba(200,30,58,.28)}
+.alert button.b{border-radius:12px}
+.yard{border:1px solid var(--line);border-radius:18px;background:var(--card);box-shadow:var(--sh)}
+.ybig>div{border-radius:12px;background:var(--soft);border:0}
+.num{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--sh)}
+.num:hover{border-color:#2563eb}.num.sel{border-color:#2563eb;box-shadow:0 0 0 2px #2563eb inset,var(--sh)}
+.sopts{border:1px solid var(--line);border-radius:16px;background:var(--card);box-shadow:var(--sh)}
+.so{border-radius:12px}
+/* job list as cards */
+.jobs{border-top:0;display:grid;gap:10px}
+.job{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px!important;box-shadow:var(--sh)}
+.tag{border-radius:6px}
+/* dialogs */
+dialog{border:0;border-radius:20px;box-shadow:0 24px 60px rgba(0,0,0,.35);overflow:auto}
+.dh{border-top:0;border-bottom:1px solid var(--line);background:linear-gradient(120deg,#122a6e,#1d43a8);color:#fff}
+.dh .x{color:#fff}
+.toast{border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+table th{border-bottom:1.5px solid var(--line)}
+/* home tiles: same size, soft gradient, icon chip */
+.qb,.statbtn.sb{border-radius:18px!important;background-image:linear-gradient(145deg,rgba(255,255,255,.16),rgba(0,0,0,.14));box-shadow:0 6px 16px rgba(15,23,42,.18)!important;min-height:112px}
+.qb svg,.statbtn.sb svg{box-sizing:content-box;padding:9px;border-radius:14px;background:rgba(255,255,255,.18)}
+.qb.wide{min-height:84px}
+.quick,.stats2{gap:12px}
+.statbtn.sb[aria-expanded="true"]{outline:3px solid #fcd34d;outline-offset:2px}
+.homebtn{border-radius:999px;background:linear-gradient(180deg,#2563eb,#1d4ed8);box-shadow:0 4px 12px rgba(29,78,216,.3)}
+/* laptop sidebar: light rail, coloured icon chips, active row filled */
+@media(min-width:721px){
+ nav{background:var(--card);border-right:1px solid var(--line);border-top:0;box-shadow:2px 0 14px rgba(15,23,42,.06)}
+ nav a{--c:#1d4ed8;background:transparent;color:var(--ink);opacity:1;box-shadow:none;border-radius:12px;margin:0 10px 6px;min-height:48px}
+ nav a svg{box-sizing:content-box;padding:7px;border-radius:10px;background:var(--c);color:#fff}
+ nav a:hover{background:var(--soft);transform:none}
+ nav a.on{outline:0;background:color-mix(in srgb,var(--c) 16%,transparent);box-shadow:inset 4px 0 0 var(--c)}
+ nav a[data-v=board]{--c:#1e3a8a}nav a[data-mode=summary]{--c:#4338ca}nav a[data-mode=status]{--c:#be123c}nav a[data-v=deliver]{--c:#1d4ed8}nav a[data-v=payments]{--c:#c2410c}nav a[data-v=customers]{--c:#7c3aed}nav a[data-v=reports]{--c:#0e7490}nav a[data-v=settings]{--c:#475569}
+ nav a[data-v],nav a[data-mode]{background-color:transparent}
+ nav a.on{background-color:color-mix(in srgb,var(--c) 16%,transparent)}
+ nav a.new{color:var(--ink)}
+ main.wrap{padding-left:28px;padding-right:28px}
+}
+/* laptop home menu: 3 equal columns */
+@media(min-width:1000px){
+ #home[data-mode=menu] .hside{max-width:980px}
+ #home[data-mode=menu] .quick{grid-template-columns:repeat(4,minmax(0,1fr))}
+ #home[data-mode=menu] .qb,#home[data-mode=menu] .statbtn{min-height:132px}
+}
+/* phone: tidy bottom bar (Reports and Settings stay on the Home screen) */
+@media(max-width:720px){
+ nav{background:var(--card);border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(15,23,42,.10)}
+ nav a[data-v=reports],nav a[data-v=settings]{display:none!important}
+ nav a{border-top:0;padding-top:8px}
+ nav a svg{box-sizing:content-box;padding:5px 14px;border-radius:999px;transition:background .15s}
+ nav a.on{color:#1d4ed8}nav a.on svg{background:color-mix(in srgb,#1d4ed8 16%,transparent)}
+ nav a.new{color:inherit}
+ form.card,.card{padding:14px;border-radius:16px}
+ .qb,.statbtn.sb{min-height:104px}
+ dialog{border-radius:0;inset:0;width:100%;max-width:none;height:100%;max-height:none;margin:0}
+ nav a svg,nav a.on svg{background:transparent!important;color:inherit!important}
+ nav a.on svg{background:color-mix(in srgb,#1d4ed8 16%,transparent)!important}
+}
+.tl div::before{border-radius:50%}
+#pNums .num b{font-size:clamp(20px,2vw,30px)!important;overflow-wrap:anywhere}@media(max-width:720px){#pNums{grid-template-columns:1fr 1fr!important}#pNums .num b{font-size:22px!important;white-space:nowrap;overflow-wrap:normal}}
+.setstack{gap:18px}.setstack>div{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:var(--sh)}@media(max-width:720px){.setstack>div{padding:14px}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
