@@ -1127,7 +1127,7 @@ addEventListener('resize',()=>{if(S.view==='board'&&$('home').dataset.mode==='me
 $('q').addEventListener('input',renderBoard);$('kq').addEventListener('input',renderCollect);$('cq').addEventListener('input',renderCusts);
 
 /* ---------- WhatsApp reminders ---------- */
-const APP_URL='https://claude.ai/artifact/ApQy1s1pLgZiQYcHmLdf8s';
+const APP_URL='https://nantha-2214.github.io/roro-app/';
 const cap=r=>String(r||'')[0]?.toUpperCase()+String(r||'').slice(1);
 const waNum=n=>{let d=String(n||'').replace(/\D/g,'');if(d.startsWith('0'))d='60'+d.slice(1);return d};
 const waLink=(num,text)=>'https://wa.me/'+(num?waNum(num):'')+'?text='+encodeURIComponent(text);
