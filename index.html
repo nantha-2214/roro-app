@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1a56db">
-<title>RORO Delivery & Collection</title><meta name="roro-build" content="882d69bda8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="RORO"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script>/* RORO shared backend (Supabase) for the GitHub Pages copy.
+<title>RORO Delivery & Collection</title><meta name="roro-build" content="fa8bc3d908"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="RORO"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script>/* RORO shared backend (Supabase) for the GitHub Pages copy.
    Gives the app the same calls it uses inside Claude (db, user, assets, downloads),
    with username + password log-in and Driver / Admin / Boss levels.
    The database itself enforces the levels (row level security + a guard trigger). */
@@ -779,12 +779,7 @@ table th{border-bottom:1.5px solid var(--line)}
  <div class="dh"><h3 id="colTitle">Confirm collection</h3><button class="x" data-close aria-label="Close">×</button></div>
  <form class="db" id="fCol" autocomplete="off">
   <div class="loc">
-<div><label>Location</label><div class="seg" id="cMode"><button type="button" data-m="gps" class="on">GPS location</button><button type="button" data-m="text">Type location</button></div></div>
-     <div class="locp" id="cPaneGps">
-      <div class="row"><button type="button" class="b red" id="cGps">Use my GPS location</button><span class="fix" id="cFix">No location yet</span></div>
-      <div style="margin-top:10px"><label for="cPin">Or paste a Google Maps pin / coordinates</label><input id="cPin" placeholder="e.g. 3.0738, 101.5183 or a maps.google link"><div class="hint">In Google Maps: hold your finger on the blue dot, then copy the coordinates shown. GPS saved in a camera photo is also read automatically.</div></div>
-     </div>
-     <div class="locp" id="cPaneText" hidden><label for="cLocTxt">Type the location</label><textarea id="cLocTxt" rows="2" placeholder="Lot / building, road, area, landmark — e.g. Lot 12, Jalan Perusahaan 3, beside the guardhouse"></textarea></div>
+     <label for="cLocTxt">Collection location</label><textarea id="cLocTxt" rows="2" placeholder="Lot / building, road, area, landmark — e.g. Lot 12, Jalan Perusahaan 3, beside the guardhouse"></textarea>
      <div class="hint" id="cDist"></div>
   </div>
   <div><label for="cLorry">Lorry number</label><select id="cLorry"></select></div>
@@ -1123,7 +1118,7 @@ $('fDel').addEventListener('submit',async e=>{
 
 /* ---------- collection ---------- */
 let colJob=null;
-const cW=locWidget('c',null,true);
+const cW={get text(){return $('cLocTxt').value.trim()},value(){const t=cW.text;return t?{text:t,src:'text'}:null},reset(){$('cLocTxt').value=''}};
 function openCollect(id){
  colJob=S.jobs.find(j=>j.id===id);if(!colJob)return;
  $('colTitle').textContent='Collect bin '+colJob.binNo+' · '+(colJob.customerName||'');
@@ -1159,7 +1154,7 @@ function drawJob(){
  $('jBody').innerHTML=`
  <div class="tl"><div class="on"><b>Delivered</b> ${fmtDT(j.deliveredAt)} · ${esc(nm(j.deliveredBy))}</div><div class="${j.status==='collected'?'on':''}"><b>${j.status==='collected'?'Collected':'Collect by'}</b> ${j.status==='collected'?fmtDT(j.collectedAt)+' · '+esc(nm(j.collectedBy))+' → '+esc(j.siteName):fmtD(j.dueAt)+' <span class="day '+s.cls+'" style="font-size:15px;display:inline">'+esc(s.small)+'</span>'}</div><div class="${p.status==='paid'?'on':''}"><b>${p.status==='paid'?'Paid':'Payment'}</b> ${p.status==='paid'?fmtD(p.paidAt)+' · '+esc(p.method||'')+' · confirmed by '+esc(nm(p.confirmedBy)):'Not confirmed yet'}</div></div>
  <dl><dt>Customer</dt><dd>${esc(j.customerName)}${phoneOf(j.customerId)?' · '+esc(phoneOf(j.customerId)):''}</dd><dt>Address</dt><dd>${esc(j.address)||'–'}</dd><dt>Bin</dt><dd>${esc(j.binNo)} · ${esc(j.binSize)}</dd><dt>Lorry</dt><dd>${esc(j.lorryNo)||'–'}${j.collectLorryNo&&j.collectLorryNo!==j.lorryNo?' (collected by '+esc(j.collectLorryNo)+')':''}</dd><dt>Collect by</dt><dd>${fmtD(j.dueAt||j.deliveredAt+7*DAY)} <span class="hint">(${Math.round(((j.dueAt||j.deliveredAt+7*DAY)-startOfDay(j.deliveredAt))/DAY)}-day hire)</span>${j.dueOrigAt&&j.dueOrigAt!==j.dueAt?`<br><span class="hint">Changed from ${fmtD(j.dueOrigAt)}${j.dueNote?' · '+esc(j.dueNote):''}${j.dueChangedBy?' · by '+esc(nm(j.dueChangedBy)):''}</span>`:''}</dd>${j.status==='collected'?`<dt>Days on site</dt><dd>${Math.max(1,Math.round((startOfDay(j.collectedAt)-startOfDay(j.deliveredAt))/DAY))} day(s)${j.collectedAt<startOfDay(j.dueAt||j.deliveredAt+7*DAY)?' · collected early':j.collectedAt>=startOfDay(j.dueAt||j.deliveredAt+7*DAY)+DAY?' · collected late':' · on the due day'}</dd>`:''}${j.swapOfBinNo?`<dt>Exchange</dt><dd>Swapped with filled bin ${esc(j.swapOfBinNo)} (DO ${esc(j.swapOfDoNo||'')}) — collected to landfill on delivery</dd>`:''}<dt>Signed by</dt><dd>${esc(j.signedBy)||'–'}</dd><dt>Payment</dt><dd>${esc(j.payType)} · ${rm(j.amount??p.amount)}${j.payType==='Terms'?' · due '+fmtD(termsDue(j)):''}${p.status==='paid'&&p.amount!=null?' · received '+rm(p.amount):''}</dd>
- <dt>Delivery location</dt><dd>${locLine(j.deliveryLoc,j.deliveryLocText)}</dd><dt>Collection location</dt><dd>${j.status==='collected'?locLine(j.collectLoc,j.collectLocText)+(gap?` <span class="hint">· ${gap} from delivery point</span>`:''):'–'}</dd><dt>Notes</dt><dd>${esc([j.notes,j.collectNotes].filter(Boolean).join(' / '))||'–'}</dd></dl>
+ <dt>Delivery location</dt><dd>${locLine(j.deliveryLoc,j.deliveryLocText)}</dd><dt>Collection location</dt><dd>${j.status==='collected'?(j.collectLocText?esc(j.collectLocText):j.collectLoc?locLine(j.collectLoc,''):'<span class="hint">Not typed</span>')+(gap?` <span class="hint">· ${gap} from delivery point</span>`:''):'–'}</dd><dt>Notes</dt><dd>${esc([j.notes,j.collectNotes].filter(Boolean).join(' / '))||'–'}</dd></dl>
  <div class="grid"><div><label>Signed DO</label>${imgs(j.doPhotoIds,j.doPhotoId,'Signed DO')}</div><div><label>At collection</label>${imgs(j.collectPhotoIds,j.collectPhotoId,'Collection photo')}</div></div>
  ${isAdmin()&&j.status!=='collected'?`<form id="fDue" class="loc"><h3>Change collect-by date</h3><p class="hint" style="margin-top:0">If the customer asks for collection earlier (or later), set the new date. Overdue alerts, WhatsApp reminders and reports follow the new date.</p><div class="grid">
   <div><label for="jDue">New collect-by date</label><input id="jDue" type="date" required></div>
