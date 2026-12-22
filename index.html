@@ -227,7 +227,7 @@ body{padding-bottom:env(safe-area-inset-bottom)}
 .ybig b{display:block;font-size:clamp(28px,5vw,44px);font-weight:900;line-height:1}.ybig span{display:block;margin-top:6px;font-size:13px;color:var(--mut)}
 .ybig .bal b{color:var(--ok)}.ybig .bal.neg b,.ytab .neg{color:var(--warn)}.ytab .ok{color:var(--ok);font-weight:800}
 .ytab .ysum td{font-weight:800;border-top:2px solid var(--line)}.ytab{width:100%;border-collapse:collapse;margin-top:14px;font-size:15px}.ytab th,.ytab td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right}.ytab th:first-child,.ytab td:first-child{text-align:left}.ytab th{font-size:12px;color:var(--mut);text-transform:uppercase}
-.ztab{width:100%;border-collapse:collapse}.ztab th{font-size:12px;color:var(--mut);text-transform:uppercase;text-align:left;padding:6px 4px}.ztab td{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:middle}.ztab input{width:84px}.ztab td.za{white-space:nowrap;text-align:right}.ztab td.za .b{margin-left:4px}
+.setstack{max-width:760px;display:flex;flex-direction:column;gap:36px}.setstack>div{width:100%}.ztab{width:100%;border-collapse:collapse}.ztab th{font-size:12px;color:var(--mut);text-transform:uppercase;text-align:left;padding:6px 4px}.ztab td{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:middle}.ztab input{width:84px}.ztab td.za{white-space:nowrap;text-align:right}.ztab td.za .b{margin-left:4px}@media(max-width:560px){.ztab input{width:70px}.ztab input[data-zin]{width:96px!important}.ztab td.za .b{display:block;width:100%;margin:3px 0}}
 .c-indigo{background:#3730a3}
 #quickA .qb{grid-column:1/-1}
 @media(min-width:721px){.view>.homebtn,#modeHead .homebtn,#nav a[data-v=board]{display:none!important}}.c-rose{background:#be123c}
@@ -505,7 +505,7 @@ td.nocol{color:var(--mut);font-weight:700;width:1%;white-space:nowrap}
     <div><label for="dDo">DO number</label><input id="dDo" required placeholder="DO-"></div>
     <div><label for="dBin">Bin number</label><input id="dBin" required placeholder="e.g. RB-014"></div>
     <div><label for="dSize">Bin size</label><select id="dSize"></select></div>
-    <div><label for="dLorry">Lorry number</label><input id="dLorry" list="lorryList" required autocapitalize="characters" placeholder="e.g. WXY 1234"></div>
+    <div><label for="dLorry">Lorry number</label><select id="dLorry"></select></div>
     <div class="full"><label for="dAddr">Site address</label><input id="dAddr" placeholder="Street, area, town"></div>
     <div data-phone hidden><label for="dPhone">Customer phone <span class="hint">(admin & boss only)</span></label><input id="dPhone" type="tel" inputmode="tel"></div>
     <div><label for="dPay">Payment</label><select id="dPay"><option value="COD">COD</option><option value="Terms">Terms</option></select></div>
@@ -569,21 +569,23 @@ td.nocol{color:var(--mut);font-weight:700;width:1%;white-space:nowrap}
  <!-- SETTINGS -->
  <section class="view" id="v-settings" hidden>
   <a href="#board" class="homebtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 3l9 8M5 9.5V21h5v-6h4v6h5V9.5"/></svg>Home</a>
-  <div class="grid" style="max-width:1000px;gap:32px">
+  <div class="setstack">
    <div>
     <h2 style="margin-bottom:12px">Dumping sites</h2>
     <div id="sites"></div>
     <form class="bar" id="fSite" style="margin-top:10px"><input id="sName" placeholder="New site name" aria-label="New site name"><button class="b">Add</button></form>
-    <h2 style="margin:24px 0 12px">Lorries</h2>
+   </div>
+   <div>
+    <h2 style="margin-bottom:12px">Lorries</h2>
     <div id="lorries"></div>
     <form class="bar" id="fLorry" style="margin-top:10px"><input id="lName" placeholder="Lorry number, e.g. WXY 1234" aria-label="New lorry number" autocapitalize="characters"><button class="b">Add</button></form>
-    <p class="hint">Drivers pick from this list when they deliver or collect. They can also type a lorry that is not listed.</p>
+    <p class="hint">Drivers choose from this list when they deliver or collect.</p>
    </div>
    <div>
     <h2 style="margin-bottom:6px">RORO bins at yard (by size)</h2>
     <p class="hint" style="margin-top:0">These sizes show in the Bin size list when a driver logs a delivery. Type how many bins of each size are <b>at the yard now</b> and press Save. The app keeps this up to date as bins go out and come back. See the full count in <b>RORO Summary → Roro Bin Stock</b>.</p>
     <div id="sizes"></div>
-    <form class="bar" id="fSize" style="margin-top:10px"><input id="zNew" type="number" min="1" step="any" inputmode="decimal" placeholder="Size, e.g. 25" aria-label="New bin size in feet" style="max-width:140px"><span style="font-weight:700">ft</span><input id="zQty" type="number" min="0" step="1" inputmode="numeric" placeholder="At yard" aria-label="Bins at yard now" style="max-width:110px"><span style="font-weight:700">at yard</span><button class="b">Add</button></form>
+    <form class="bar" id="fSize" style="margin-top:10px"><input id="zNew" placeholder="Size, e.g. 12x6x4" aria-label="New bin size" style="max-width:170px"><input id="zQty" type="number" min="0" step="1" inputmode="numeric" placeholder="At yard" aria-label="Bins at yard now" style="max-width:110px"><span style="font-weight:700">at yard</span><button class="b">Add</button></form>
    </div>
    <div>
     <h2 style="margin-bottom:12px">Team roles</h2>
@@ -619,7 +621,7 @@ td.nocol{color:var(--mut);font-weight:700;width:1%;white-space:nowrap}
      <div class="locp" id="cPaneText" hidden><label for="cLocTxt">Type the location</label><textarea id="cLocTxt" rows="2" placeholder="Lot / building, road, area, landmark — e.g. Lot 12, Jalan Perusahaan 3, beside the guardhouse"></textarea></div>
      <div class="hint" id="cDist"></div>
   </div>
-  <div><label for="cLorry">Lorry number</label><input id="cLorry" list="lorryList" required autocapitalize="characters" placeholder="e.g. WXY 1234"><datalist id="lorryList"></datalist></div>
+  <div><label for="cLorry">Lorry number</label><select id="cLorry"></select></div>
   <div><label for="cSite">Dumping site</label><select id="cSite"></select></div>
   <div class="photo"><label style="margin-bottom:8px">Photo at collection (optional)</label>
      <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><label class="b red" for="cCam">Snap with camera<input class="vh" id="cCam" type="file" accept="image/*" capture="environment"></label><label class="b alt" for="cGal">Upload from gallery<input class="vh" id="cGal" type="file" accept="image/*" multiple></label></div>
@@ -778,16 +780,17 @@ const payOf=j=>S.pays[j.id]||{status:'unpaid'};
 function termsDue(j){if(j.payType!=='Terms')return j.deliveredAt;const c=S.custs.find(c=>c.id===j.customerId);return j.deliveredAt+((j.termsDays??c?.termsDays??30)*DAY)}
 
 /* ---------- bin sizes (ft) ---------- */
-const DEF_SIZES=[10,20,30,40];
+const DEF_SIZES=['12x6x4','14x7x5'];
+const szLabel=v=>String(v??'').trim().toLowerCase().replace(/\s*[x×*]\s*/g,'x').replace(/\s+/g,' ');
 const fmtFt=n=>(+n%1?(+n).toFixed(1):String(+n))+' ft';
-function sizeList(){const L=S.sizes.length?S.sizes.map(z=>({id:z.id,ft:+z.ft,qty:+z.qty||0})):DEF_SIZES.map(f=>({id:'def-'+f,ft:f,qty:0}));return L.filter(z=>z.ft>0).sort((a,b)=>a.ft-b.ft).map(z=>({...z,label:fmtFt(z.ft)}))}
-async function seedSizes(){if(S.sizes.length)return;for(const f of DEF_SIZES)await S.db.collection('binsizes').doc('ft'+f).set({ft:f,createdAt:Date.now()})}
-async function sizeSave(id,v,q){if(!(v>0))return toast('Enter a size in feet');if(sizeList().some(z=>z.id!==id&&z.ft===v))return toast(fmtFt(v)+' is already in the list');
- try{await seedSizes();const real=id.startsWith('def-')?'ft'+id.slice(4):id;await S.db.doc('binsizes/'+real).set({ft:v,qty:Math.max(0,Math.round(q||0)),updatedAt:Date.now()},{merge:true});toast('Saved '+fmtFt(v))}catch{toast('Only admins and bosses can change bin sizes')}}
-async function sizeAdd(v,q){if(!(v>0))return toast('Enter a size in feet');if(sizeList().some(z=>z.ft===v))return toast(fmtFt(v)+' is already in the list');
- try{await seedSizes();await S.db.collection('binsizes').doc().set({ft:v,qty:Math.max(0,Math.round(q||0)),createdAt:Date.now()});$('zNew').value='';$('zQty').value='';toast('Added '+fmtFt(v))}catch{toast('Only admins and bosses can change bin sizes')}}
-async function sizeDel(id){try{await seedSizes();const real=id.startsWith('def-')?'ft'+id.slice(4):id;await S.db.doc('binsizes/'+real).delete()}catch{toast('Only admins and bosses can change bin sizes')}}
-const szN=v=>{const n=parseFloat(String(v??'').replace(/[^0-9.]/g,''));return isFinite(n)?n:null};
+function sizeList(){const L=S.sizes.length?S.sizes.map(z=>{const label=z.label?szLabel(z.label):(+z.ft>0?fmtFt(z.ft):'');return {id:z.id,label,ft:szN(label),qty:+z.qty||0}}):DEF_SIZES.map((f,i)=>({id:'def-'+i,label:f,ft:szN(f),qty:0}));return L.filter(z=>z.label&&z.ft>0).sort((a,b)=>a.ft-b.ft||a.label.localeCompare(b.label))}
+async function seedSizes(){if(S.sizes.length)return;for(const [i,f] of DEF_SIZES.entries())await S.db.collection('binsizes').doc('def'+i).set({label:f,ft:szN(f),createdAt:Date.now()})}
+async function sizeSave(id,v,q){v=szLabel(v);if(!(szN(v)>0))return toast('Enter a size, e.g. 12x6x4');if(sizeList().some(z=>z.id!==id&&z.label===v))return toast(v+' is already in the list');
+ try{await seedSizes();const real=id.startsWith('def-')?'def'+id.slice(4):id;await S.db.doc('binsizes/'+real).set({label:v,ft:szN(v),qty:Math.max(0,Math.round(q||0)),updatedAt:Date.now()},{merge:true});toast('Saved '+v)}catch{toast('Only admins and bosses can change bin sizes')}}
+async function sizeAdd(v,q){v=szLabel(v);if(!(szN(v)>0))return toast('Enter a size, e.g. 12x6x4');if(sizeList().some(z=>z.label===v))return toast(v+' is already in the list');
+ try{await seedSizes();await S.db.collection('binsizes').doc().set({label:v,ft:szN(v),qty:Math.max(0,Math.round(q||0)),createdAt:Date.now()});$('zNew').value='';$('zQty').value='';toast('Added '+v)}catch{toast('Only admins and bosses can change bin sizes')}}
+async function sizeDel(id){try{await seedSizes();const real=id.startsWith('def-')?'def'+id.slice(4):id;await S.db.doc('binsizes/'+real).delete()}catch{toast('Only admins and bosses can change bin sizes')}}
+const szN=v=>{const m=String(v??'').match(/\d+(\.\d+)?/);return m?+m[0]:null};
 const yardOut=lb=>{const n=szN(lb);return S.jobs.filter(j=>j.status!=='collected'&&szN(j.binSize)===n).length};
 const allSizes=()=>{const L=sizeList().map(z=>z.label);for(const j of S.jobs)if(j.binSize&&!L.includes(j.binSize))L.push(j.binSize);return L};
 
@@ -808,7 +811,7 @@ function renderBoard(){
  const unpaid=S.jobs.filter(j=>payOf(j).status!=='paid').length;
  {const L=sizeList(),known=new Set(L.map(z=>z.ft)),oth=open.filter(j=>!known.has(szN(j.binSize))),other=oth.length;
   const rows=L.map(z=>{const out=yardOut(z.label),t=Math.max(z.qty,out);return [z.label,t,out,t-out]});
-  {const g={};oth.forEach(j=>{const n=szN(j.binSize),k=n==null?'No size':fmtFt(n)+' *';g[k]=(g[k]||0)+1});Object.entries(g).forEach(([k,c])=>rows.push([k,c,c,0]))}
+  {const g={};oth.forEach(j=>{const n=szN(j.binSize),k=(j.binSize?String(j.binSize):'No size')+' *';g[k]=(g[k]||0)+1});Object.entries(g).forEach(([k,c])=>rows.push([k,c,c,0]))}
   const tot=rows.reduce((a,r)=>a+r[1],0),dl=rows.reduce((a,r)=>a+r[2],0),bal=rows.reduce((a,r)=>a+r[3],0),cl=n=>n<0?' neg':'';
   $('yard').innerHTML=`<h3>Roro Bin Stock</h3><div class="ybig"><div><b>${tot}</b><span>Total bins</span></div><div><b>${dl}</b><span>Delivered (on site)</span></div><div class="bal${cl(bal)}"><b>${bal}</b><span>Balance at yard</span></div></div>`+(tot?`<table class="ytab"><thead><tr><th>Size</th><th>Total</th><th>Delivered</th><th>At yard</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r[0])}</td><td>${r[1]}</td><td>${r[2]}</td><td class="${r[3]<0?'neg':'ok'}">${r[3]}</td></tr>`).join('')}<tr class="ysum"><td>Total</td><td>${tot}</td><td>${dl}</td><td class="${bal<0?'neg':'ok'}">${bal}</td></tr>${other?`<tr><td colspan="4" class="hint" style="text-align:left">* Size not in Settings (${esc([...new Set(oth.map(j=>j.binSize||'no size'))].join(', '))}). Add it in Settings with its count at the yard.</td></tr>`:''}</tbody></table>`:`<p class="hint">Set how many bins you own in <b>Settings → RORO bin sizes</b> to see the balance at the yard.</p>`)}
  const N=[['On site',open.length,'','site'],['Due in 2 days',st.filter(s=>s.k==='soon').length,'amb','soon'],['Overdue',st.filter(s=>s.k==='late').length,'red','late'],['Delivered today',delToday,'','deltoday'],['Collected today',colToday,'','coltoday'],['Unpaid jobs',unpaid,unpaid?'red':'','unpaid']];
@@ -874,7 +877,7 @@ function renderSettings(){
  const R=Object.entries(S.rems).sort((a,b)=>(a[1].role+a[1].name).localeCompare(b[1].role+b[1].name));
  $('rList').innerHTML=R.length?R.map(([id,r])=>`<div class="p"><span><b>${esc(r.name)}</b> · ${esc(cap(r.role))} · ${esc(r.wa)}</span><button class="b alt sm" data-rdel="${esc(id)}">Remove</button></div>`).join(''):'<p class="empty" style="padding:8px 0">No contacts yet. Add drivers, admins and bosses who should get reminders.</p>';
  {const out=yardOut;
- $('sizes').innerHTML=sizeList().length?`<table class="ztab"><thead><tr><th>Size (ft)</th><th>At yard now</th><th></th></tr></thead><tbody>${sizeList().map(z=>{const o=out(z.label);return `<tr><td><input type="number" min="1" step="any" inputmode="decimal" value="${esc(z.ft)}" data-zin="${esc(z.id)}" aria-label="Bin size in feet"></td><td><input type="number" min="0" step="1" inputmode="numeric" value="${Math.max(0,z.qty-o)}" data-zqty="${esc(z.id)}" aria-label="Bins at yard now, ${esc(z.label)}"></td><td class="za"><button class="b sm" data-zsave="${esc(z.id)}">Save</button><button class="b alt sm" data-zdel="${esc(z.id)}">Remove</button></td></tr>`}).join('')}</tbody></table>`:'<p class="hint">No sizes yet. Add one below.</p>'}
+ $('sizes').innerHTML=sizeList().length?`<table class="ztab"><thead><tr><th>Size</th><th>At yard now</th><th></th></tr></thead><tbody>${sizeList().map(z=>{const o=out(z.label);return `<tr><td><input value="${esc(z.label)}" data-zin="${esc(z.id)}" aria-label="Bin size" style="width:120px"></td><td><input type="number" min="0" step="1" inputmode="numeric" value="${Math.max(0,z.qty-o)}" data-zqty="${esc(z.id)}" aria-label="Bins at yard now, ${esc(z.label)}"></td><td class="za"><button class="b sm" data-zsave="${esc(z.id)}">Save</button><button class="b alt sm" data-zdel="${esc(z.id)}">Remove</button></td></tr>`}).join('')}</tbody></table>`:'<p class="hint">No sizes yet. Add one below.</p>'}
  $('lorries').innerHTML=S.lorries.length?S.lorries.map(l=>`<div class="bar" style="border-bottom:1px solid var(--line);padding-bottom:8px"><b style="flex:1">${esc(l.no)}</b><button class="b alt sm" data-ldel="${esc(l.id)}">Remove</button></div>`).join(''):'<p class="empty" style="padding:8px 0">No lorries yet. Add your lorry numbers here.</p>';
  $('sites').innerHTML=S.sites.length?S.sites.map(s=>`<div class="bar" style="border-bottom:1px solid var(--line);padding-bottom:8px"><b style="flex:1">${esc(s.name)}</b><button class="b alt sm" data-sdel="${esc(s.id)}">Remove</button></div>`).join(''):'<p class="empty" style="padding:8px 0">No sites yet. Collections will use “Dumping Site A” until you add one.</p>';
  const ids=Object.keys(S.staff);
@@ -890,11 +893,13 @@ const dW=locWidget('d',p=>suggestCustomer(p),true);
  dW.value=()=>sel.value==='same'?(addr.value.trim()?{text:addr.value.trim(),src:'same'}:null):baseValue();
  dW.reset=()=>{baseReset();sel.value='same';sync()};sync();} /* GPS off for now on New RORO delivery: typed location only */
 function lorryNorm(v){return (v||'').trim().toUpperCase().replace(/\s+/g,' ')}
-function fillLorries(){const dl=$('lorryList');if(dl)dl.innerHTML=S.lorries.map(l=>`<option value="${esc(l.no)}"></option>`).join('');
- for(const id of ['dLorry','cLorry']){const e=$(id);if(e&&!e.value){const last=localStorage.getItem('roro:lastLorry');if(last)e.value=last;else if(S.lorries.length===1)e.value=S.lorries[0].no}}}
+function fillLorries(){const L=S.lorries.map(l=>l.no);let last='';try{last=localStorage.getItem('roro:lastLorry')||''}catch{}
+ for(const id of ['dLorry','cLorry']){const e=$(id);if(!e)continue;const cur=e.value;
+  e.innerHTML=L.length?'<option value="">— Choose lorry —</option>'+L.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join(''):'<option value="">No lorries yet — admin adds them in Settings</option>';
+  e.required=L.length>0;e.value=L.includes(cur)?cur:(L.includes(last)?last:(L.length===1?L[0]:''))}}
 function fillDeliverSelects(){
  fillLorries();
- {const z=$('dSize'),c=z.value,L=sizeList().map(x=>x.label);z.innerHTML=L.map(l=>`<option>${esc(l)}</option>`).join('');z.value=L.includes(c)?c:(L.includes('20 ft')?'20 ft':L[0]||'')}
+ {const z=$('dSize'),c=z.value,L=sizeList().map(x=>x.label);z.innerHTML=L.map(l=>`<option>${esc(l)}</option>`).join('');z.value=L.includes(c)?c:(L[0]||'')}
  const sel=$('dCust'),cur=sel.value;
  sel.innerHTML='<option value="">— Choose or type new —</option>'+S.custs.slice().sort((a,b)=>(a.name||'').localeCompare(b.name||'')).map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
  sel.value=cur;
@@ -1006,7 +1011,7 @@ $('fCust').addEventListener('submit',async e=>{e.preventDefault();const p=parseP
 $('cuDel').addEventListener('click',async()=>{if(!editCust||!await ask('Delete '+editCust.name+'? Past jobs keep their name.'))return;await S.db.doc('customers/'+editCust.id).delete();S.db.doc('contacts/'+editCust.id).delete().catch(()=>{});$('dlgCust').close()});
 
 /* ---------- settings ---------- */
-$('fSize').addEventListener('submit',e=>{e.preventDefault();const v=+$('zNew').value;sizeAdd(v,+$('zQty').value+yardOut(fmtFt(v)))});
+$('fSize').addEventListener('submit',e=>{e.preventDefault();const v=$('zNew').value;sizeAdd(v,+$('zQty').value+yardOut(v))});
 $('fLorry').addEventListener('submit',async e=>{e.preventDefault();const n=lorryNorm($('lName').value);if(!n)return;if(S.lorries.some(l=>l.no===n))return toast(n+' is already in the list');try{await S.db.collection('lorries').doc().set({no:n,createdAt:Date.now()});$('lName').value=''}catch{toast('Only admins and bosses can change lorries')}});
 $('fSite').addEventListener('submit',async e=>{e.preventDefault();const n=$('sName').value.trim();if(!n)return;try{await S.db.collection('sites').doc().set({name:n,createdAt:Date.now()});$('sName').value=''}catch{toast('Only Editors can change sites')}});
 $('tFind').addEventListener('focus',()=>findPeople(''));
@@ -1022,7 +1027,7 @@ document.addEventListener('click',async e=>{
  if(t.dataset.job)openJob(t.dataset.job);
  if(t.dataset.cust)openCust(t.dataset.cust);
  if(t.dataset.zdel){if(await ask('Remove this bin size? Jobs already logged keep their size.'))sizeDel(t.dataset.zdel)}
- if(t.dataset.zsave){const v=+document.querySelector(`[data-zin="${t.dataset.zsave}"]`).value,y=+document.querySelector(`[data-zqty="${t.dataset.zsave}"]`).value;sizeSave(t.dataset.zsave,v,y+yardOut(fmtFt(v)))}
+ if(t.dataset.zsave){const v=document.querySelector(`[data-zin="${t.dataset.zsave}"]`).value,y=+document.querySelector(`[data-zqty="${t.dataset.zsave}"]`).value;sizeSave(t.dataset.zsave,v,y+yardOut(v))}
  if(t.dataset.ldel){if(await ask('Remove this lorry from the list?'))S.db.doc('lorries/'+t.dataset.ldel).delete().catch(()=>toast('Only admins and bosses can change lorries'))}
  if(t.dataset.sdel){if(await ask('Remove this dumping site?'))S.db.doc('sites/'+t.dataset.sdel).delete()}
  if(t.dataset.wa)openWa([t.dataset.wa]);
