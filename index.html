@@ -4,139 +4,157 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1a56db">
-<title>RORO Delivery & Collection</title><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="RORO"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script>/* RORO local backend for the GitHub Pages copy.
+<title>RORO Delivery & Collection</title><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="RORO"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script>/* RORO shared backend (Supabase) for the GitHub Pages copy.
    Gives the app the same calls it uses inside Claude (db, user, assets, downloads),
-   but keeps everything on THIS device (localStorage + IndexedDB) and adds
-   username/password log-in with Driver / Admin / Boss levels.
-   When Supabase is connected later, only this file changes. */
+   with username + password log-in and Driver / Admin / Boss levels.
+   The database itself enforces the levels (row level security + a guard trigger). */
 (()=>{
-const P='roro:',K=n=>P+'c:'+n,SES=P+'session';
-const rid=()=>Array.from(crypto.getRandomValues(new Uint8Array(10)),b=>'abcdefghijklmnopqrstuvwxyz0123456789'[b%36]).join('');
-const load=n=>{try{return JSON.parse(localStorage.getItem(K(n))||'{}')}catch{return{}}};
-const save=(n,o)=>localStorage.setItem(K(n),JSON.stringify(o));
-const L={};
-const snap=n=>{const o=load(n);return{metadata:{fromCache:false},docs:Object.entries(o).map(([id,v])=>({id,exists:true,data:()=>v}))}};
-const fire=n=>{for(const cb of L[n]||[])setTimeout(()=>cb(snap(n)),0)};
-addEventListener('storage',e=>{if(e.key&&e.key.startsWith(P+'c:'))fire(e.key.slice((P+'c:').length))});
-
-let me=null; // {id,name,username,role}
-const roleOf=id=>load('staff')[id]?.role||'driver';
+const SB_URL='https://mebvnkhtqcadxdmligwa.supabase.co';
+const SB_KEY='sb_publishable_L7sg5x7FCvmaA24ILBo5Vg_VN1NvP9F'; // public key: safe in the page, data is protected by RLS
+const DOMAIN='@roro-staff.app', BUCKET='roro-photos';
+let sb=null,me=null,staff={},legacy={};
+const L={},cache={};            // col -> listeners, col -> {id:data}
 const isAdm=()=>me&&(me.role==='admin'||me.role==='boss');
-const deny=m=>{const e=new Error(m||'Drivers can enter new data only. Ask an admin or boss to change or delete it.');e.code='permission-denied';throw e};
+const err=(e)=>{const x=new Error(e?.message||String(e));x.code=e?.code==='42501'?'permission-denied':(e?.code||'error');return x};
 
-/* Driver rules: can add new entries and record a collection, cannot edit or delete. */
-const COLLECT=['status','collectedAt','collectedBy','collectLoc','collectLocText','collectPhotoId','collectPhotoIds','siteId','siteName','collectNotes','remindedAt','remindedBy'];
-function guard(n,id,kind,v){
-  if(!me)deny('Please log in first.');
-  if(isAdm())return;
-  const cur=load(n)[id];
-  if(kind==='delete')deny();
-  if(n==='jobs'){
-    if(!cur&&kind==='set')return;
-    if(kind==='update'&&cur&&cur.status!=='collected'&&Object.keys(v).every(k=>COLLECT.includes(k)))return;
-    if(kind==='update'&&cur&&Object.keys(v).every(k=>k==='remindedAt'||k==='remindedBy'))return;
-    deny();
-  }
-  if(n==='customers'){
-    if(!cur&&kind==='set')return;
-    if(kind==='update'&&cur&&Object.keys(v).every(k=>cur[k]==null||cur[k]===''))return; // only fill blanks
-    deny();
-  }
-  deny('Only admins and bosses can change this.');
+/* ---------- collections ---------- */
+const docsOf=n=>Object.entries(cache[n]||{}).map(([id,v])=>({id,exists:true,data:()=>v}));
+const fire=n=>{const s={metadata:{fromCache:false},docs:docsOf(n)};for(const cb of L[n]||[])try{cb(s)}catch(e){console.error(e)}};
+async function loadCol(n){
+  if(n==='staff'){const{data,error}=await sb.from('roro_staff').select('*');if(error)throw err(error);
+    staff={};cache.staff={};for(const r of data){staff[r.user_id]=r;cache.staff[r.user_id]={role:r.role,name:r.name,username:r.username}}
+    if(me&&staff[me.id]){me.role=staff[me.id].role;me.name=staff[me.id].name}return}
+  const out={};let from=0;
+  for(;;){const{data,error}=await sb.from('roro_docs').select('id,data').eq('col',n).range(from,from+999);if(error)throw err(error);
+    for(const r of data)out[r.id]=r.data;if(data.length<1000)break;from+=1000}
+  cache[n]=out}
+const loading={};
+function ensure(n,onErr){if(!loading[n])loading[n]=loadCol(n).then(()=>fire(n)).catch(e=>{loading[n]=null;onErr&&onErr(e);throw e});return loading[n]}
+let live=null;
+function startLive(){
+  live=sb.channel('roro-live')
+   .on('postgres_changes',{event:'*',schema:'public',table:'roro_docs'},p=>{
+     const r=p.new&&p.new.col?p.new:p.old;if(!r||!r.col)return;const n=r.col;(cache[n]||={});
+     if(p.eventType==='DELETE')delete cache[n][r.id];else cache[n][r.id]=p.new.data;
+     if(n==='names'&&r.id==='legacy')legacy=p.new?.data||{};fire(n)})
+   .on('postgres_changes',{event:'*',schema:'public',table:'roro_staff'},()=>{loadCol('staff').then(()=>{fire('staff');if(me&&!staff[me.id])signOut()})})
+   .subscribe(st=>{if(st==='CHANNEL_ERROR'||st==='TIMED_OUT')setTimeout(resync,4000)});
 }
+async function resync(){for(const n of Object.keys(L)){loading[n]=null;try{await ensure(n)}catch{}}}
+addEventListener('online',resync);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)resync()});
+
 const dref=(n,id)=>({id,
-  async get(){const v=load(n)[id];return{id,exists:!!v,data:()=>v}},
-  async set(v,o){guard(n,id,'set',v);const a=load(n);a[id]=o&&o.merge?{...(a[id]||{}),...v}:v;save(n,a);fire(n);if(n==='staff')mirror(id)},
-  async update(v){guard(n,id,'update',v);const a=load(n);if(!a[id]){const e=new Error('Not found');e.code='not-found';throw e}a[id]={...a[id],...v};save(n,a);fire(n);if(n==='staff')mirror(id)},
-  async delete(){guard(n,id,'delete');if(n==='staff'){if(id===me.id)deny('You cannot remove your own login.');const u=load('users');delete u[id];save('users',u);fire('users')}const a=load(n);delete a[id];save(n,a);fire(n)}});
-function mirror(id){if(me&&id===me.id){const r=roleOf(id);if(r!==me.role){me.role=r;}}}
-const col=n=>({onSnapshot(cb,err){(L[n]||=[]).push(cb);setTimeout(()=>cb(snap(n)),0);return()=>{L[n]=L[n].filter(x=>x!==cb)}},doc(id){return dref(n,id||rid())}});
+  async get(){if(!cache[n])await ensure(n);const v=cache[n]?.[id];return{id,exists:!!v,data:()=>v}},
+  async set(v,o){
+    if(n==='staff')return staffSet(id,v);
+    let data=v;if(o&&o.merge)data={...(cache[n]?.[id]||{}),...v};
+    const{error}=await sb.from('roro_docs').upsert({col:n,id,data});if(error)throw err(error);
+    (cache[n]||={})[id]=data;fire(n)},
+  async update(v){
+    if(n==='staff')return staffSet(id,v);
+    const{error}=await sb.rpc('roro_patch',{p_col:n,p_id:id,p_patch:v});if(error)throw err(error);
+    (cache[n]||={})[id]={...(cache[n][id]||{}),...v};fire(n)},
+  async delete(){
+    if(n==='staff'){const{error}=await sb.rpc('roro_remove_login',{p_user:id});if(error)throw err(error);await loadCol('staff');fire('staff');return}
+    const{data:gone,error}=await sb.from('roro_docs').delete().eq('col',n).eq('id',id).select('id');if(error)throw err(error);
+    if(!gone?.length&&cache[n]?.[id])throw err({code:'42501',message:'Only admins and bosses can delete.'});
+    if(cache[n])delete cache[n][id];fire(n)}});
+async function staffSet(id,v){if(v.role){const{error}=await sb.rpc('roro_set_role',{p_user:id,p_role:v.role});if(error)throw err(error)}await loadCol('staff');fire('staff')}
+const rid=()=>Array.from(crypto.getRandomValues(new Uint8Array(10)),b=>'abcdefghijklmnopqrstuvwxyz0123456789'[b%36]).join('');
+const col=n=>({onSnapshot(cb,onErr){(L[n]||=[]).push(cb);if(cache[n])setTimeout(()=>cb({metadata:{fromCache:false},docs:docsOf(n)}),0);else ensure(n,onErr).catch(()=>{});return()=>{L[n]=L[n].filter(x=>x!==cb)}},doc(id){return dref(n,id||rid())}});
 const db={collection:col,doc:p=>{const[n,id]=p.split('/');return dref(n,id)}};
 
-/* Passwords: PBKDF2-SHA256, random salt per person. */
-const enc=new TextEncoder(),hex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');
-async function hash(pw,salt){const k=await crypto.subtle.importKey('raw',enc.encode(pw),'PBKDF2',false,['deriveBits']);return hex(await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode(salt),iterations:150000,hash:'SHA-256'},k,256))}
-async function makeUser({name,username,password,role}){
-  username=username.trim().toLowerCase();const u=load('users');
-  if(Object.values(u).some(x=>x.username===username))throw new Error('That username is already used.');
-  const id='u_'+rid(),salt=rid();u[id]={name:name.trim(),username,salt,hash:await hash(password,salt),createdAt:Date.now()};save('users',u);
-  const st=load('staff');st[id]={role,name:name.trim()};save('staff',st);fire('staff');fire('users');return id}
-async function setPassword(id,password){const u=load('users');if(!u[id])throw new Error('No such login');const salt=rid();u[id]={...u[id],salt,hash:await hash(password,salt)};save('users',u)}
-
-/* Photos: IndexedDB, with an in-memory cache so pictures show at once. */
-const IDB=new Promise((ok,no)=>{const r=indexedDB.open('roro-photos',1);r.onupgradeneeded=()=>r.result.createObjectStore('p');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
-const urls={};
-async function idbAll(){const d=await IDB;return new Promise(ok=>{const t=d.transaction('p').objectStore('p'),out={};const c=t.openCursor();c.onsuccess=()=>{const x=c.result;if(x){out[x.key]=x.value;x.continue()}else ok(out)};c.onerror=()=>ok(out)})}
-const assets={async upload(blob){if(!me)deny('Please log in first.');const id='p_'+rid(),d=await IDB;await new Promise((ok,no)=>{const t=d.transaction('p','readwrite');t.objectStore('p').put(blob,id);t.oncomplete=ok;t.onerror=()=>no(t.error)});urls[id]=URL.createObjectURL(blob);return{id}}};
-self.__roroBlob=id=>urls[id]||'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+/* ---------- photos (private bucket, signed links) ---------- */
+const urls={},want=new Set();let tmr=null;
+const PH='data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+async function sign(){tmr=null;const ids=[...want];want.clear();if(!ids.length||!sb)return;
+  const{data}=await sb.storage.from(BUCKET).createSignedUrls(ids,3600*6);
+  for(const r of data||[]){if(r.signedUrl){const id=r.path;urls[id]=r.signedUrl;
+    document.querySelectorAll('[data-pid="'+CSS.escape(id)+'"]').forEach(el=>{if(el.tagName==='IMG')el.src=r.signedUrl;else el.href=r.signedUrl})}}}
+self.__roroBlob=id=>{if(urls[id])return urls[id];want.add(id);if(!tmr)tmr=setTimeout(sign,30);return PH};
+const assets={async upload(blob){const id='p_'+Date.now().toString(36)+'_'+rid();
+  const{error}=await sb.storage.from(BUCKET).upload(id,blob,{contentType:blob.type||'image/jpeg',upsert:false});if(error)throw err(error);
+  urls[id]=URL.createObjectURL(blob);return{id}}};
 
 const downloads={async save({filename,data}){const b=data instanceof Blob?data:new Blob([data],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}};
 
 const user={id:async()=>me?.id||null,isOwner:async()=>me?.role==='boss',canEdit:async()=>isAdm(),me:async()=>({name:me?.name||''}),
-  profiles:async ids=>{const u=load('users'),st=load('staff');return Object.fromEntries(ids.map(i=>[i,{name:u[i]?.name||st[i]?.name||'Someone'}]))}};
+  profiles:async ids=>Object.fromEntries(ids.map(i=>[i,{name:staff[i]?.name||legacy[i]||'Someone'}]))};
 
 /* ---------- log-in screen ---------- */
 let ready;const readyP=new Promise(r=>ready=r);
 function css(){const s=document.createElement('style');s.textContent=`
-#roroLogin{position:fixed;inset:0;z-index:1000;background:#0f172a;display:flex;align-items:center;justify-content:center;padding:20px;font-family:inherit}
+#roroLogin{position:fixed;inset:0;z-index:1000;background:#0f172a;display:flex;align-items:center;justify-content:center;padding:20px;font-family:inherit;overflow:auto}
 #roroLogin form{width:100%;max-width:380px;background:#111827;border:1px solid #334155;border-radius:14px;padding:22px;color:#f8fafc}
 #roroLogin h1{margin:0;font-size:34px;color:#fff}#roroLogin h1 span{display:block;font-size:18px;color:#fcd34d}
 #roroLogin p{color:#cbd5e1;font-size:14px;margin:10px 0 14px}#roroLogin label{display:block;font-size:13px;font-weight:700;margin:12px 0 4px;color:#e2e8f0}
-#roroLogin input,#roroLogin select{width:100%;box-sizing:border-box;min-height:46px;border-radius:8px;border:1px solid #475569;background:#0b1220;color:#fff;font-size:16px;padding:0 12px}
+#roroLogin input{width:100%;box-sizing:border-box;min-height:46px;border-radius:8px;border:1px solid #475569;background:#0b1220;color:#fff;font-size:16px;padding:0 12px}
 #roroLogin button{width:100%;min-height:50px;margin-top:18px;border:0;border-radius:10px;background:#1a56db;color:#fff;font-size:17px;font-weight:800}
-#roroLogin .err{color:#fca5a5;font-weight:700;min-height:1.2em;margin-top:10px}
-#roroBar{background:#fcd34d;color:#111;font:700 13px/1.35 system-ui;padding:6px 12px;text-align:center}
+#roroLogin button:disabled{opacity:.6}#roroLogin .err{color:#fca5a5;font-weight:700;min-height:1.2em;margin-top:10px}
 #roroOut{margin-left:8px;border:1px solid #fcd34d;background:none;color:#fcd34d;border-radius:6px;font-weight:800;padding:2px 8px;cursor:pointer}
 #roroStaff .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}`;document.head.appendChild(s)}
 function box(html,onsubmit){let el=document.getElementById('roroLogin');if(!el){el=document.createElement('div');el.id='roroLogin';document.body.appendChild(el)}
-  el.innerHTML='<form autocomplete="on"><h1>RORO<span>Delivery &amp; Collection</span></h1>'+html+'<div class="err" id="rlErr"></div></form>';
+  el.innerHTML='<form autocomplete="on"><h1>RORO<span>Delivery &amp; Collection</span></h1>'+html+'<div class="err" id="rlErr" role="alert"></div></form>';
   const f=el.querySelector('form');f.addEventListener('submit',async e=>{e.preventDefault();const er=f.querySelector('#rlErr');er.textContent='';const b=f.querySelector('button');b.disabled=true;try{await onsubmit(f)}catch(x){er.textContent=x.message||String(x)}b.disabled=false});
-  f.querySelector('input')?.focus()}
-function done(id){const u=load('users')[id];me={id,name:u.name,username:u.username,role:roleOf(id)};localStorage.setItem(SES,id);document.getElementById('roroLogin')?.remove();chrome();ready()}
-function setupBoss(){box(`<p>First time on this device: create the <b>Boss</b> login. You can add drivers and admins after, in Settings.</p>
+  setTimeout(()=>f.querySelector('input')?.focus(),50)}
+const unOf=v=>v.trim().toLowerCase();
+async function signIn(un,pw){const{data,error}=await sb.auth.signInWithPassword({email:unOf(un)+DOMAIN,password:pw});
+  if(error)throw new Error(/invalid/i.test(error.message)?'Wrong username or password.':error.message);return data.session}
+async function enter(session){
+  await loadCol('staff');const s=staff[session.user.id];
+  if(!s){await sb.auth.signOut();throw new Error('This login has been removed. Ask your boss.')}
+  me={id:session.user.id,name:s.name,username:s.username,role:s.role};
+  try{await loadCol('names');legacy=cache.names?.legacy||{}}catch{}
+  document.getElementById('roroLogin')?.remove();startLive();chrome();ready()}
+function setupBoss(){box(`<p>Welcome. Create the <b>Boss</b> login first. You can add drivers and admins after, in Settings.</p>
   <label for="rlN">Your name</label><input id="rlN" required autocomplete="name">
-  <label for="rlU">Username</label><input id="rlU" required autocapitalize="none" autocomplete="username">
+  <label for="rlU">Username</label><input id="rlU" required autocapitalize="none" autocomplete="username" pattern="[\\w.\\-]{2,30}" title="2-30 letters or numbers, no spaces">
   <label for="rlP">Password (at least 6 characters)</label><input id="rlP" type="password" minlength="6" required autocomplete="new-password">
   <label for="rlP2">Type the password again</label><input id="rlP2" type="password" minlength="6" required autocomplete="new-password">
-  <button>Create Boss login</button>`,async f=>{const p=f.rlP.value;if(p!==f.rlP2.value)throw new Error('The two passwords are different.');done(await makeUser({name:f.rlN.value,username:f.rlU.value,password:p,role:'boss'}))})}
-function login(){box(`<p>Log in with the username and password your boss gave you.</p>
+  <button>Create Boss login</button>`,async f=>{const p=f.rlP.value;if(p!==f.rlP2.value)throw new Error('The two passwords are different.');
+  const{error}=await sb.rpc('roro_create_login',{p_name:f.rlN.value,p_username:f.rlU.value,p_password:p,p_role:'boss'});if(error)throw err(error);
+  await enter(await signIn(f.rlU.value,p))})}
+function login(msg){box(`<p>${msg||'Log in with the username and password your boss gave you.'}</p>
   <label for="rlU">Username</label><input id="rlU" required autocapitalize="none" autocomplete="username">
   <label for="rlP">Password</label><input id="rlP" type="password" required autocomplete="current-password">
-  <button>Log in</button>`,async f=>{const un=f.rlU.value.trim().toLowerCase(),u=Object.entries(load('users')).find(([,x])=>x.username===un);
-  if(!u||await hash(f.rlP.value,u[1].salt)!==u[1].hash)throw new Error('Wrong username or password.');done(u[0])})}
-function logout(){localStorage.removeItem(SES);location.reload()}
+  <button>Log in</button>`,async f=>enter(await signIn(f.rlU.value,f.rlP.value)))}
+async function signOut(){try{await sb.auth.signOut()}catch{}location.reload()}
 
-/* Header log-out button, device-only notice, and Staff logins box in Settings. */
+/* Header log-out button and Settings: staff logins */
 function chrome(){
-  const bar=document.createElement('div');bar.id='roroBar';bar.textContent='Device-only mode: entries are saved on THIS device only, not shared with other staff yet.';document.body.prepend(bar);
-  const nmEl=document.getElementById('meName');if(nmEl){const b=document.createElement('button');b.id='roroOut';b.type='button';b.textContent='Log out';b.addEventListener('click',logout);nmEl.after(b)}
+  const nmEl=document.getElementById('meName');if(nmEl){const b=document.createElement('button');b.id='roroOut';b.type='button';b.textContent='Log out';b.addEventListener('click',signOut);nmEl.after(b)}
   const fnd=document.getElementById('tFind');if(fnd)fnd.parentElement.hidden=true;
   if(isAdm())staffBox();
 }
+const toast=m=>{const el=document.getElementById('toast');if(el){el.textContent=m;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,3500)}else alert(m)};
 function staffBox(){
   const team=document.getElementById('team');if(!team)return;
   const w=document.createElement('div');w.id='roroStaff';w.style.marginTop='14px';
   w.innerHTML=`<h3 style="margin:8px 0">Add a staff login</h3>
-  <form id="rsAdd" class="bar"><input id="rsN" placeholder="Name" required style="flex:1;min-width:120px"><input id="rsU" placeholder="Username" required autocapitalize="none" style="flex:1;min-width:110px">
-  <input id="rsP" type="password" placeholder="Password (6+)" minlength="6" required autocomplete="new-password" style="flex:1;min-width:110px">
-  <select id="rsR" style="width:auto"><option value="driver">Driver</option><option value="admin">Admin</option><option value="boss">Boss</option></select><button class="b sm">Add login</button></form>
+  <form id="rsAdd" class="bar"><input id="rsN" placeholder="Name" required style="flex:1;min-width:120px" aria-label="Name"><input id="rsU" placeholder="Username" required autocapitalize="none" pattern="[\\w.\\-]{2,30}" title="2-30 letters or numbers, no spaces" style="flex:1;min-width:110px" aria-label="Username">
+  <input id="rsP" type="password" placeholder="Password (6+)" minlength="6" required autocomplete="new-password" style="flex:1;min-width:110px" aria-label="Password">
+  <select id="rsR" style="width:auto" aria-label="Level"><option value="driver">Driver</option><option value="admin">Admin</option><option value="boss">Boss</option></select><button class="b sm">Add login</button></form>
   <h3 style="margin:16px 0 6px">Reset a password</h3>
-  <form id="rsReset" class="bar"><select id="rsWho" style="flex:1;min-width:140px"></select><input id="rsNP" type="password" placeholder="New password (6+)" minlength="6" required autocomplete="new-password" style="flex:1;min-width:120px"><button class="b alt sm">Set password</button></form>
-  <h3 style="margin:16px 0 6px">Backup on this device</h3>
-  <div class="bar"><button type="button" class="b alt sm" id="rsExp">Export backup file</button><label class="b alt sm" style="cursor:pointer">Import backup file<input type="file" id="rsImp" accept=".json,application/json" hidden></label></div>
-  <p class="hint">Drivers can view and add new deliveries and collections, but cannot edit or delete. Admins and bosses can do everything.</p>`;
+  <form id="rsReset" class="bar"><select id="rsWho" style="flex:1;min-width:140px" aria-label="Who"></select><input id="rsNP" type="password" placeholder="New password (6+)" minlength="6" required autocomplete="new-password" style="flex:1;min-width:120px" aria-label="New password"><button class="b alt sm">Set password</button></form>
+  <p class="hint">Staff log in at this same link with their username and password. Drivers can view and add deliveries and collections, but cannot edit or delete. Admins and bosses can do everything.</p>`;
   team.after(w);
-  const fill=()=>{const u=load('users');w.querySelector('#rsWho').innerHTML=Object.entries(u).map(([id,x])=>`<option value="${id}">${x.name.replace(/[&<>"]/g,'')} (${x.username.replace(/[&<>"]/g,'')})</option>`).join('')};fill();(L.users||=[]).push(fill);
-  const t=m=>{const el=document.getElementById('toast');if(el){el.textContent=m;el.hidden=false;setTimeout(()=>el.hidden=true,3200)}else alert(m)};
-  w.querySelector('#rsAdd').addEventListener('submit',async e=>{e.preventDefault();try{await makeUser({name:rsN.value,username:rsU.value,password:rsP.value,role:rsR.value});t('Login added for '+rsN.value.trim());e.target.reset()}catch(x){t(x.message)}});
-  w.querySelector('#rsReset').addEventListener('submit',async e=>{e.preventDefault();try{await setPassword(rsWho.value,rsNP.value);t('Password changed');rsNP.value=''}catch(x){t(x.message)}});
-  w.querySelector('#rsExp').addEventListener('click',()=>{const o={};for(const n of ['jobs','customers','payments','contacts','sites','staff','binsizes','reminders'])o[n]=Object.entries(load(n)).map(([id,v])=>({id,...v}));downloads.save({filename:'roro-device-backup-'+new Date().toISOString().slice(0,10)+'.json',data:new Blob([JSON.stringify(o,null,1)],{type:'application/json'})})});
-  w.querySelector('#rsImp').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const o=JSON.parse(await f.text());let n=0;for(const [c,docs] of Object.entries(o)){if(!['jobs','customers','payments','contacts','sites','binsizes','reminders'].includes(c)||!Array.isArray(docs))continue;const a=load(c);for(const d of docs){const{id,...v}=d;if(id){a[id]=v;n++}}save(c,a);fire(c)}t('Imported '+n+' records')}catch{t('That file is not a RORO backup')}e.target.value=''});
+  const fill=()=>{const sel=w.querySelector('#rsWho');sel.innerHTML='';for(const[id,s]of Object.entries(staff)){const o=document.createElement('option');o.value=id;o.textContent=s.name+' ('+s.username+')';sel.appendChild(o)}};fill();(L.staff||=[]).push(fill);
+  w.querySelector('#rsAdd').addEventListener('submit',async e=>{e.preventDefault();const f=e.target;
+    const{error}=await sb.rpc('roro_create_login',{p_name:f.rsN.value,p_username:f.rsU.value,p_password:f.rsP.value,p_role:f.rsR.value});
+    if(error)return toast(error.message);toast('Login added for '+f.rsN.value.trim()+' (username: '+unOf(f.rsU.value)+')');f.reset();await loadCol('staff');fire('staff')});
+  w.querySelector('#rsReset').addEventListener('submit',async e=>{e.preventDefault();const{error}=await sb.rpc('roro_set_password',{p_user:rsWho.value,p_password:rsNP.value});if(error)return toast(error.message);toast('Password changed');rsNP.value=''});
 }
 
-async function start(){css();const all=await idbAll().catch(()=>({}));for(const[k,v]of Object.entries(all))urls[k]=URL.createObjectURL(v);
-  const users=load('users'),s=localStorage.getItem(SES);
-  if(!Object.keys(users).length)setupBoss();else if(s&&users[s])done(s);else login()}
+async function start(){css();
+  if(!self.supabase){box('<p>Could not load. Check your internet and reopen the page.</p><button type="button" onclick="location.reload()">Try again</button>',()=>{});return}
+  sb=self.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'roro-auth'}});
+  sb.auth.onAuthStateChange((ev)=>{if(ev==='SIGNED_OUT'&&me)location.reload()});
+  try{const{data:{session}}=await sb.auth.getSession();
+    if(session){try{await enter(session);return}catch(e){login(e.message);return}}
+    const{data:has,error}=await sb.rpc('roro_has_staff');if(error)throw error;
+    if(has)login();else setupBoss();
+  }catch(e){box('<p>Could not reach the RORO database. Check your internet.</p><button type="button" onclick="location.reload()">Try again</button>',()=>{})}}
 if(document.readyState==='loading')addEventListener('DOMContentLoaded',start);else start();
 
 self.claude={use:async n=>{await readyP;return{db,user,assets,downloads}[n]||null}};
@@ -928,8 +946,8 @@ $('fCol').addEventListener('submit',async e=>{
 /* ---------- job detail ---------- */
 let openJobId=null;
 function locLine(l,t){if(!l&&t)return esc(t)+' <span class="hint">(typed by driver)</span>';return l?`<a href="${mapUrl(l.lat,l.lng)}" target="_blank" rel="noopener">${l.lat.toFixed(5)}, ${l.lng.toFixed(5)}</a> <span class="hint">(${esc({gps:'live GPS',pin:'pasted pin',photo:'photo GPS'}[l.src]||'')}${l.acc?' ±'+l.acc+' m':''})</span>`:'<span style="color:var(--red)">Not captured</span>'}
-function imgs(arr,one,alt){const ids=(arr&&arr.length?arr:one?[one]:[]);return ids.length?'<div class="shots">'+ids.map((id,i)=>`<a href="${self.__roroBlob(id)}" target="_blank" rel="noopener"><img class="thumb" style="margin:0" src="${self.__roroBlob(id)}" alt="${alt} ${i+1}"></a>`).join('')+'</div>':'<span class="hint">No photo</span>'}
-function img(id,alt){return id?`<a href="${self.__roroBlob(id)}" target="_blank" rel="noopener"><img class="thumb" src="${self.__roroBlob(id)}" alt="${alt}"></a>`:'<span class="hint">No photo</span>'}
+function imgs(arr,one,alt){const ids=(arr&&arr.length?arr:one?[one]:[]);return ids.length?'<div class="shots">'+ids.map((id,i)=>`<a data-pid="${esc(id)}" href="${self.__roroBlob(id)}" target="_blank" rel="noopener"><img class="thumb" style="margin:0" data-pid="${esc(id)}" src="${self.__roroBlob(id)}" alt="${alt} ${i+1}"></a>`).join('')+'</div>':'<span class="hint">No photo</span>'}
+function img(id,alt){return id?`<a data-pid="${esc(id)}" href="${self.__roroBlob(id)}" target="_blank" rel="noopener"><img class="thumb" data-pid="${esc(id)}" src="${self.__roroBlob(id)}" alt="${alt}"></a>`:'<span class="hint">No photo</span>'}
 function openJob(id){openJobId=id;drawJob();$('dlgJob').showModal()}
 function drawJob(){
  const j=S.jobs.find(j=>j.id===openJobId);if(!j)return;const s=jobState(j),p=payOf(j);
