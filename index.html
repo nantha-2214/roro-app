@@ -505,6 +505,7 @@ td.nocol{color:var(--mut);font-weight:700;width:1%;white-space:nowrap}
     <div><label for="dDo">DO number</label><input id="dDo" required placeholder="DO-"></div>
     <div><label for="dBin">Bin number</label><input id="dBin" required placeholder="e.g. RB-014"></div>
     <div><label for="dSize">Bin size</label><select id="dSize"></select></div>
+    <div><label for="dLorry">Lorry number</label><input id="dLorry" list="lorryList" required autocapitalize="characters" placeholder="e.g. WXY 1234"></div>
     <div class="full"><label for="dAddr">Site address</label><input id="dAddr" placeholder="Street, area, town"></div>
     <div data-phone hidden><label for="dPhone">Customer phone <span class="hint">(admin & boss only)</span></label><input id="dPhone" type="tel" inputmode="tel"></div>
     <div><label for="dPay">Payment</label><select id="dPay"><option value="COD">COD</option><option value="Terms">Terms</option></select></div>
@@ -573,6 +574,10 @@ td.nocol{color:var(--mut);font-weight:700;width:1%;white-space:nowrap}
     <h2 style="margin-bottom:12px">Dumping sites</h2>
     <div id="sites"></div>
     <form class="bar" id="fSite" style="margin-top:10px"><input id="sName" placeholder="New site name" aria-label="New site name"><button class="b">Add</button></form>
+    <h2 style="margin:24px 0 12px">Lorries</h2>
+    <div id="lorries"></div>
+    <form class="bar" id="fLorry" style="margin-top:10px"><input id="lName" placeholder="Lorry number, e.g. WXY 1234" aria-label="New lorry number" autocapitalize="characters"><button class="b">Add</button></form>
+    <p class="hint">Drivers pick from this list when they deliver or collect. They can also type a lorry that is not listed.</p>
    </div>
    <div>
     <h2 style="margin-bottom:6px">RORO bins at yard (by size)</h2>
@@ -614,6 +619,7 @@ td.nocol{color:var(--mut);font-weight:700;width:1%;white-space:nowrap}
      <div class="locp" id="cPaneText" hidden><label for="cLocTxt">Type the location</label><textarea id="cLocTxt" rows="2" placeholder="Lot / building, road, area, landmark — e.g. Lot 12, Jalan Perusahaan 3, beside the guardhouse"></textarea></div>
      <div class="hint" id="cDist"></div>
   </div>
+  <div><label for="cLorry">Lorry number</label><input id="cLorry" list="lorryList" required autocapitalize="characters" placeholder="e.g. WXY 1234"><datalist id="lorryList"></datalist></div>
   <div><label for="cSite">Dumping site</label><select id="cSite"></select></div>
   <div class="photo"><label style="margin-bottom:8px">Photo at collection (optional)</label>
      <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><label class="b red" for="cCam">Snap with camera<input class="vh" id="cCam" type="file" accept="image/*" capture="environment"></label><label class="b alt" for="cGal">Upload from gallery<input class="vh" id="cGal" type="file" accept="image/*" multiple></label></div>
@@ -664,7 +670,7 @@ td.nocol{color:var(--mut);font-weight:700;width:1%;white-space:nowrap}
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const DAY=864e5;
-const S={contacts:{},rems:{},db:null,user:null,assets:null,me:null,role:'driver',isOwner:false,canEdit:false,jobs:[],pays:{},custs:[],sites:[],sizes:[],sizesLoaded:false,staff:{},names:{},filt:'site',pfilt:'unpaid',view:'board',loaded:false};
+const S={contacts:{},rems:{},db:null,user:null,assets:null,me:null,role:'driver',isOwner:false,canEdit:false,jobs:[],pays:{},custs:[],sites:[],lorries:[],sizes:[],sizesLoaded:false,staff:{},names:{},filt:'site',pfilt:'unpaid',view:'board',loaded:false};
 const fmtD=t=>t?new Date(t).toLocaleDateString(undefined,{day:'numeric',month:'short'}):'–';
 const fmtDT=t=>t?new Date(t).toLocaleString(undefined,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'–';
 const rm=n=>n==null||n===''?'–':'RM '+Number(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -820,7 +826,7 @@ function renderBoard(){
  if(S.filt==='late')list=list.filter(j=>j.status!=='collected'&&jobState(j,now).k==='late');
  if(S.filt==='deltoday')list=list.filter(j=>j.deliveredAt>=today);
  if(S.filt==='coltoday')list=list.filter(j=>j.status==='collected'&&j.collectedAt>=today);
- if(q)list=list.filter(j=>[j.doNo,j.binNo,j.customerName,j.address,nm(j.deliveredBy),nm(j.collectedBy)].join(' ').toLowerCase().includes(q));
+ if(q)list=list.filter(j=>[j.doNo,j.binNo,j.lorryNo,j.collectLorryNo,j.customerName,j.address,nm(j.deliveredBy),nm(j.collectedBy)].join(' ').toLowerCase().includes(q));
  list.sort((a,b)=>(S.filt==='collected'||S.filt==='coltoday')?(b.collectedAt-a.collectedAt):((a.dueAt||0)-(b.dueAt||0)));
  if(!S.loaded){$('jobs').innerHTML='<p class="empty">Loading jobs…</p>';return}
  if(!list.length){$('jobs').innerHTML=`<p class="empty">${S.jobs.length?'No jobs match.':'No deliveries yet. Drivers start with “New RORO delivery”.'}</p>`;return}
@@ -828,7 +834,7 @@ function renderBoard(){
   const done=j.status==='collected',due=j.dueAt||(j.deliveredAt+7*DAY),note=s.k==='late'?'Overdue '+(-s.left)+'d':s.k==='soon'?(s.left===0?'Today':'In '+s.left+' day'+(s.left>1?'s':'')):'';
   return `<div class="job job2"><div class="dt"><span class="no">No. ${ix+1}</span><small>Delivered</small><b>${fmtD(j.deliveredAt)}</b></div>
   <div><div class="t">${esc(j.customerName||'Unknown customer')}</div>
-  <div class="m"><span class="tag ${p.status==='paid'?'paid':'unpaid'}">${p.status==='paid'?'PAID':'UNPAID'}</span><span class="tag cod">${esc(j.payType||'COD')}</span>DO ${esc(j.doNo)} · Bin ${esc(j.binNo)} · ${esc(j.binSize)}</div>
+  <div class="m"><span class="tag ${p.status==='paid'?'paid':'unpaid'}">${p.status==='paid'?'PAID':'UNPAID'}</span><span class="tag cod">${esc(j.payType||'COD')}</span>DO ${esc(j.doNo)} · Bin ${esc(j.binNo)} · ${esc(j.binSize)}${j.lorryNo?' · Lorry '+esc(j.lorryNo):''}</div>
   <div class="m">${j.remindedAt&&j.status!=='collected'?'<b style="color:var(--red)">Reminded '+fmtDT(j.remindedAt)+'</b> · ':''}Delivered by ${esc(nm(j.deliveredBy))}${j.status==='collected'?' · Collected by '+esc(nm(j.collectedBy))+' → '+esc(j.siteName||''):''}${j.address?' · '+esc(j.address):''}</div></div>
   <div class="dt r ${s.cls}"><small>${done?'Collected':'To collect'}</small><b>${fmtD(done?j.collectedAt:due)}</b>${note?`<em>${note}</em>`:''}</div>
   <div class="acts">${j.status!=='collected'&&j.deliveryLoc?.lat!=null?`<a class="b alt sm" href="${esc(mapUrl(j.deliveryLoc.lat,j.deliveryLoc.lng))}" target="_blank" rel="noopener">Map</a>`:''}${j.status!=='collected'&&s.k==='late'&&phoneOK()?`<button class="b alt sm" data-wa="${esc(j.id)}">WhatsApp</button>`:''}${j.status!=='collected'?`<button class="b red sm" data-col="${esc(j.id)}">Collect</button>`:''}<button class="b alt sm" data-job="${esc(j.id)}">Details</button></div></div>`}).join('');
@@ -838,12 +844,12 @@ function renderCollect(){
  const now=Date.now(),q=$('kq').value.trim().toLowerCase();
  if(!S.loaded){$('kList').innerHTML='<p class="empty">Loading bins…</p>';return}
  let list=S.jobs.filter(j=>j.status!=='collected');
- if(q)list=list.filter(j=>[j.doNo,j.binNo,j.customerName,j.address,j.deliveryLocText].join(' ').toLowerCase().includes(q));
+ if(q)list=list.filter(j=>[j.doNo,j.binNo,j.lorryNo,j.customerName,j.address,j.deliveryLocText].join(' ').toLowerCase().includes(q));
  list.sort((a,b)=>(a.dueAt||0)-(b.dueAt||0));
  if(!list.length){$('kList').innerHTML=`<p class="empty">${q?'No bins match.':'No bins on site. Nothing to collect.'}</p>`;return}
  $('kList').innerHTML=list.map((j,ix)=>{const s=jobState(j,now),l=j.deliveryLoc;
   return `<div class="job"><div class="day ${s.cls}">${esc(s.big)}<small>${esc(s.small)}</small></div>
-  <div><div class="t"><span class="no">No. ${ix+1}</span> Bin ${esc(j.binNo)} · ${esc(j.binSize)}</div>
+  <div><div class="t"><span class="no">No. ${ix+1}</span> Bin ${esc(j.binNo)} · ${esc(j.binSize)}${j.lorryNo?' · Lorry '+esc(j.lorryNo):''}</div>
   <div class="m"><b>${esc(j.customerName||'Unknown customer')}</b> · DO ${esc(j.doNo)}</div>
   <div class="m">${esc(j.address||j.deliveryLocText||'No address')} · Delivered ${fmtD(j.deliveredAt)} · collect by ${fmtD(j.dueAt)}</div></div>
   <div class="acts">${l?.lat!=null?`<a class="b alt sm" href="${esc(mapUrl(l.lat,l.lng))}" target="_blank" rel="noopener">Map</a>`:''}<button class="b red sm" data-col="${esc(j.id)}">Collect</button></div></div>`}).join('');
@@ -869,6 +875,7 @@ function renderSettings(){
  $('rList').innerHTML=R.length?R.map(([id,r])=>`<div class="p"><span><b>${esc(r.name)}</b> · ${esc(cap(r.role))} · ${esc(r.wa)}</span><button class="b alt sm" data-rdel="${esc(id)}">Remove</button></div>`).join(''):'<p class="empty" style="padding:8px 0">No contacts yet. Add drivers, admins and bosses who should get reminders.</p>';
  {const out=yardOut;
  $('sizes').innerHTML=sizeList().length?`<table class="ztab"><thead><tr><th>Size (ft)</th><th>At yard now</th><th></th></tr></thead><tbody>${sizeList().map(z=>{const o=out(z.label);return `<tr><td><input type="number" min="1" step="any" inputmode="decimal" value="${esc(z.ft)}" data-zin="${esc(z.id)}" aria-label="Bin size in feet"></td><td><input type="number" min="0" step="1" inputmode="numeric" value="${Math.max(0,z.qty-o)}" data-zqty="${esc(z.id)}" aria-label="Bins at yard now, ${esc(z.label)}"></td><td class="za"><button class="b sm" data-zsave="${esc(z.id)}">Save</button><button class="b alt sm" data-zdel="${esc(z.id)}">Remove</button></td></tr>`}).join('')}</tbody></table>`:'<p class="hint">No sizes yet. Add one below.</p>'}
+ $('lorries').innerHTML=S.lorries.length?S.lorries.map(l=>`<div class="bar" style="border-bottom:1px solid var(--line);padding-bottom:8px"><b style="flex:1">${esc(l.no)}</b><button class="b alt sm" data-ldel="${esc(l.id)}">Remove</button></div>`).join(''):'<p class="empty" style="padding:8px 0">No lorries yet. Add your lorry numbers here.</p>';
  $('sites').innerHTML=S.sites.length?S.sites.map(s=>`<div class="bar" style="border-bottom:1px solid var(--line);padding-bottom:8px"><b style="flex:1">${esc(s.name)}</b><button class="b alt sm" data-sdel="${esc(s.id)}">Remove</button></div>`).join(''):'<p class="empty" style="padding:8px 0">No sites yet. Collections will use “Dumping Site A” until you add one.</p>';
  const ids=Object.keys(S.staff);
  $('team').innerHTML=ids.length?ids.map(id=>`<div class="bar" style="border-bottom:1px solid var(--line);padding-bottom:8px"><b style="flex:1">${esc(nm(id))}</b><select data-role="${esc(id)}" style="width:auto">${['driver','admin','boss'].map(r=>`<option value="${r}" ${S.staff[id].role===r?'selected':''}>${r[0].toUpperCase()+r.slice(1)}</option>`).join('')}</select><button class="b alt sm" data-tdel="${esc(id)}">Remove</button></div>`).join(''):'<p class="empty" style="padding:8px 0">Nobody assigned yet. Unassigned people are drivers; the owner is boss.</p>';
@@ -877,7 +884,11 @@ function renderSettings(){
 
 /* ---------- delivery form ---------- */
 const dW=locWidget('d',p=>suggestCustomer(p),true); /* GPS off for now on New RORO delivery: typed location only */
+function lorryNorm(v){return (v||'').trim().toUpperCase().replace(/\s+/g,' ')}
+function fillLorries(){const dl=$('lorryList');if(dl)dl.innerHTML=S.lorries.map(l=>`<option value="${esc(l.no)}"></option>`).join('');
+ for(const id of ['dLorry','cLorry']){const e=$(id);if(e&&!e.value){const last=localStorage.getItem('roro:lastLorry');if(last)e.value=last;else if(S.lorries.length===1)e.value=S.lorries[0].no}}}
 function fillDeliverSelects(){
+ fillLorries();
  {const z=$('dSize'),c=z.value,L=sizeList().map(x=>x.label);z.innerHTML=L.map(l=>`<option>${esc(l)}</option>`).join('');z.value=L.includes(c)?c:(L.includes('20 ft')?'20 ft':L[0]||'')}
  const sel=$('dCust'),cur=sel.value;
  sel.innerHTML='<option value="">— Choose or type new —</option>'+S.custs.slice().sort((a,b)=>(a.name||'').localeCompare(b.name||'')).map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
@@ -911,7 +922,8 @@ $('fDel').addEventListener('submit',async e=>{
   const photoIds=await uploadAll(dP);
   const now=Date.now(),hire=Math.max(1,+$('dHire').value||7);
   const due=startOfDay(now)+hire*DAY;
-  await S.db.collection('jobs').doc().set({doNo:$('dDo').value.trim(),binNo:$('dBin').value.trim(),binSize:$('dSize').value,customerId:custId,customerName:cust.name,address:$('dAddr').value.trim(),payType:$('dPay').value,termsDays:cust.termsDays??30,amount:$('dAmt').value===''?null:+$('dAmt').value,signedBy:$('dSign').value.trim(),notes:$('dNotes').value.trim(),hireDays:hire,deliveredAt:now,dueAt:due,deliveredBy:S.me,deliveryLoc:pos||null,deliveryLocText:loc?.text||'',doPhotoId:photoIds[0]||null,doPhotoIds:photoIds,status:'delivered'});
+  await S.db.collection('jobs').doc().set({doNo:$('dDo').value.trim(),binNo:$('dBin').value.trim(),binSize:$('dSize').value,lorryNo:lorryNorm($('dLorry').value),customerId:custId,customerName:cust.name,address:$('dAddr').value.trim(),payType:$('dPay').value,termsDays:cust.termsDays??30,amount:$('dAmt').value===''?null:+$('dAmt').value,signedBy:$('dSign').value.trim(),notes:$('dNotes').value.trim(),hireDays:hire,deliveredAt:now,dueAt:due,deliveredBy:S.me,deliveryLoc:pos||null,deliveryLocText:loc?.text||'',doPhotoId:photoIds[0]||null,doPhotoIds:photoIds,status:'delivered'});
+  try{localStorage.setItem('roro:lastLorry',lorryNorm($('dLorry').value))}catch{}
   $('fDel').reset();dW.reset();dP.reset();$('dMatch').hidden=true;$('dSize').value='';fillDeliverSelects();
   toast('Delivery saved — collect by '+fmtD(due));S.filt='site';[...$('filt').children].forEach(b=>b.classList.toggle('on',b.dataset.f==='site'));S.pendMode='status';location.hash='#board';
  }catch(err){toast('Could not save: '+(err?.message||err?.code||'error'))}
@@ -924,7 +936,7 @@ const cW=locWidget('c',p=>{const d=colJob?.deliveryLoc;$('cDist').textContent=p&
 function openCollect(id){
  colJob=S.jobs.find(j=>j.id===id);if(!colJob)return;
  $('colTitle').textContent='Collect bin '+colJob.binNo+' · '+(colJob.customerName||'');
- $('fCol').reset();cW.reset();cP.reset();$('cDist').textContent='';
+ $('fCol').reset();cW.reset();cP.reset();$('cDist').textContent='';fillLorries();
  const sites=S.sites.length?S.sites:[{id:'A',name:'Dumping Site A'}];
  $('cSite').innerHTML=sites.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
  $('dlgCol').showModal();
@@ -937,7 +949,7 @@ $('fCol').addEventListener('submit',async e=>{
  const b=$('cSave');b.disabled=true;b.textContent='Saving…';
  try{
   const photoIds=await uploadAll(cP);
-  await S.db.doc('jobs/'+colJob.id).update({status:'collected',collectedAt:Date.now(),collectedBy:S.me,collectLoc:cl?.lat!=null?cl:null,collectLocText:cl?.text||'',collectPhotoId:photoIds[0]||null,collectPhotoIds:photoIds,siteId:$('cSite').value,siteName:$('cSite').selectedOptions[0]?.textContent||'',collectNotes:$('cNotes').value.trim()});
+  await S.db.doc('jobs/'+colJob.id).update({status:'collected',collectedAt:Date.now(),collectedBy:S.me,collectLoc:cl?.lat!=null?cl:null,collectLocText:cl?.text||'',collectPhotoId:photoIds[0]||null,collectPhotoIds:photoIds,siteId:$('cSite').value,siteName:$('cSite').selectedOptions[0]?.textContent||'',collectNotes:$('cNotes').value.trim(),collectLorryNo:lorryNorm($('cLorry').value)});try{localStorage.setItem('roro:lastLorry',lorryNorm($('cLorry').value))}catch{}
   $('dlgCol').close();toast('Collection confirmed');
  }catch(err){toast('Could not save: '+(err?.message||err?.code||'error'))}
  b.disabled=false;b.textContent='Collection done';
@@ -955,7 +967,7 @@ function drawJob(){
  const gap=j.deliveryLoc&&j.collectLoc?fmtM(dist(j.deliveryLoc,j.collectLoc)):null;
  $('jBody').innerHTML=`
  <div class="tl"><div class="on"><b>Delivered</b> ${fmtDT(j.deliveredAt)} · ${esc(nm(j.deliveredBy))}</div><div class="${j.status==='collected'?'on':''}"><b>${j.status==='collected'?'Collected':'Collect by'}</b> ${j.status==='collected'?fmtDT(j.collectedAt)+' · '+esc(nm(j.collectedBy))+' → '+esc(j.siteName):fmtD(j.dueAt)+' <span class="day '+s.cls+'" style="font-size:15px;display:inline">'+esc(s.small)+'</span>'}</div><div class="${p.status==='paid'?'on':''}"><b>${p.status==='paid'?'Paid':'Payment'}</b> ${p.status==='paid'?fmtD(p.paidAt)+' · '+esc(p.method||'')+' · confirmed by '+esc(nm(p.confirmedBy)):'Not confirmed yet'}</div></div>
- <dl><dt>Customer</dt><dd>${esc(j.customerName)}${phoneOf(j.customerId)?' · '+esc(phoneOf(j.customerId)):''}</dd><dt>Address</dt><dd>${esc(j.address)||'–'}</dd><dt>Bin</dt><dd>${esc(j.binNo)} · ${esc(j.binSize)}</dd><dt>Signed by</dt><dd>${esc(j.signedBy)||'–'}</dd><dt>Payment</dt><dd>${esc(j.payType)} · ${rm(j.amount)}${j.payType==='Terms'?' · due '+fmtD(termsDue(j)):''}</dd>
+ <dl><dt>Customer</dt><dd>${esc(j.customerName)}${phoneOf(j.customerId)?' · '+esc(phoneOf(j.customerId)):''}</dd><dt>Address</dt><dd>${esc(j.address)||'–'}</dd><dt>Bin</dt><dd>${esc(j.binNo)} · ${esc(j.binSize)}</dd><dt>Lorry</dt><dd>${esc(j.lorryNo)||'–'}${j.collectLorryNo&&j.collectLorryNo!==j.lorryNo?' (collected by '+esc(j.collectLorryNo)+')':''}</dd><dt>Signed by</dt><dd>${esc(j.signedBy)||'–'}</dd><dt>Payment</dt><dd>${esc(j.payType)} · ${rm(j.amount)}${j.payType==='Terms'?' · due '+fmtD(termsDue(j)):''}</dd>
  <dt>Delivery location</dt><dd>${locLine(j.deliveryLoc,j.deliveryLocText)}</dd><dt>Collection location</dt><dd>${j.status==='collected'?locLine(j.collectLoc,j.collectLocText)+(gap?` <span class="hint">· ${gap} from delivery point</span>`:''):'–'}</dd><dt>Notes</dt><dd>${esc([j.notes,j.collectNotes].filter(Boolean).join(' / '))||'–'}</dd></dl>
  <div class="grid"><div><label>Signed DO</label>${imgs(j.doPhotoIds,j.doPhotoId,'Signed DO')}</div><div><label>At collection</label>${imgs(j.collectPhotoIds,j.collectPhotoId,'Collection photo')}</div></div>
  ${isAdmin()?`<form id="fPay" class="loc"><h3>Payment confirmation</h3><div class="grid">
@@ -985,6 +997,7 @@ $('cuDel').addEventListener('click',async()=>{if(!editCust||!await ask('Delete '
 
 /* ---------- settings ---------- */
 $('fSize').addEventListener('submit',e=>{e.preventDefault();const v=+$('zNew').value;sizeAdd(v,+$('zQty').value+yardOut(fmtFt(v)))});
+$('fLorry').addEventListener('submit',async e=>{e.preventDefault();const n=lorryNorm($('lName').value);if(!n)return;if(S.lorries.some(l=>l.no===n))return toast(n+' is already in the list');try{await S.db.collection('lorries').doc().set({no:n,createdAt:Date.now()});$('lName').value=''}catch{toast('Only admins and bosses can change lorries')}});
 $('fSite').addEventListener('submit',async e=>{e.preventDefault();const n=$('sName').value.trim();if(!n)return;try{await S.db.collection('sites').doc().set({name:n,createdAt:Date.now()});$('sName').value=''}catch{toast('Only Editors can change sites')}});
 $('tFind').addEventListener('focus',()=>findPeople(''));
 $('tFind').addEventListener('input',e=>findPeople(e.target.value));
@@ -1000,6 +1013,7 @@ document.addEventListener('click',async e=>{
  if(t.dataset.cust)openCust(t.dataset.cust);
  if(t.dataset.zdel){if(await ask('Remove this bin size? Jobs already logged keep their size.'))sizeDel(t.dataset.zdel)}
  if(t.dataset.zsave){const v=+document.querySelector(`[data-zin="${t.dataset.zsave}"]`).value,y=+document.querySelector(`[data-zqty="${t.dataset.zsave}"]`).value;sizeSave(t.dataset.zsave,v,y+yardOut(fmtFt(v)))}
+ if(t.dataset.ldel){if(await ask('Remove this lorry from the list?'))S.db.doc('lorries/'+t.dataset.ldel).delete().catch(()=>toast('Only admins and bosses can change lorries'))}
  if(t.dataset.sdel){if(await ask('Remove this dumping site?'))S.db.doc('sites/'+t.dataset.sdel).delete()}
  if(t.dataset.wa)openWa([t.dataset.wa]);
  if(t.dataset.rdel){if(await ask('Remove this reminder contact?'))S.db.doc('reminders/'+t.dataset.rdel).delete()}
@@ -1042,7 +1056,7 @@ function waText(){
  const list=waList(),now=Date.now();
  if(!list.length)return 'RORO: no bins overdue for collection today.';
  const lines=list.map((j,i)=>{const s=jobState(j,now),late=s.k==='late'?(-s.left)+' day'+(-s.left>1?'s':'')+' OVERDUE':'due TODAY';const l=j.deliveryLoc;
-  return `${i+1}. Bin ${j.binNo} (${j.binSize}) · DO ${j.doNo}\n   ${j.customerName}${j.address?', '+j.address:''}${j.deliveryLocText?'\n   Location: '+j.deliveryLocText:''}\n   Delivered ${fmtD(j.deliveredAt)} by ${nm(j.deliveredBy)} · collect by ${fmtD(j.dueAt)} — ${late}${l?'\n   Map: '+mapUrl(l.lat,l.lng):''}`});
+  return `${i+1}. Bin ${j.binNo} (${j.binSize}) · DO ${j.doNo}${j.lorryNo?' · Lorry '+j.lorryNo:''}\n   ${j.customerName}${j.address?', '+j.address:''}${j.deliveryLocText?'\n   Location: '+j.deliveryLocText:''}\n   Delivered ${fmtD(j.deliveredAt)} by ${nm(j.deliveredBy)} · collect by ${fmtD(j.dueAt)} — ${late}${l?'\n   Map: '+mapUrl(l.lat,l.lng):''}`});
  return `*RORO bin collection reminder* — ${new Date().toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})}\n${list.length} bin${list.length>1?'s':''} to collect:\n\n${lines.join('\n\n')}\n\nPlease collect and mark "Collection done" in the app:\n${APP_URL}`;
 }
 function waDraw(keep){
@@ -1155,9 +1169,12 @@ function renderReports(){
   h+=table(RT.sites);
  }
  if(R.tab==='jobs'){
-  const rows=del.slice().sort((a,b)=>a.deliveredAt-b.deliveredAt).map(j=>[j.doNo,j.binNo,j.binSize,j.customerName,fmtDT(j.deliveredAt),nm(j.deliveredBy),j.status==='collected'?fmtDT(j.collectedAt):'On site',j.collectedBy?nm(j.collectedBy):'',j.siteName||'',j.payType||'COD',rm(j.amount),payOf(j).status==='paid'?'Paid':'Unpaid']);
-  RT.jobs={key:'jobs',title:'All jobs delivered in period',cols:['DO','Bin','Size','Customer','Delivered','Delivered by','Collected','Collected by','Dumping site','Payment','Amount','Paid'],num:[10],rows,total:['Total',del.length+' jobs','','','','','','','','',rm(sum(del,j=>j.amount)),'']};
-  h+=table(RT.jobs);loadNames(del.flatMap(j=>[j.deliveredBy,j.collectedBy]));
+  const rows=del.slice().sort((a,b)=>a.deliveredAt-b.deliveredAt).map(j=>[j.doNo,j.binNo,j.binSize,j.customerName,fmtDT(j.deliveredAt),nm(j.deliveredBy),j.lorryNo||'',j.status==='collected'?fmtDT(j.collectedAt):'On site',j.collectedBy?nm(j.collectedBy):'',j.collectLorryNo||'',j.siteName||'',j.payType||'COD',rm(j.amount),payOf(j).status==='paid'?'Paid':'Unpaid']);
+  RT.jobs={key:'jobs',title:'All jobs delivered in period',cols:['DO','Bin','Size','Customer','Delivered','Delivered by','Lorry (deliver)','Collected','Collected by','Lorry (collect)','Dumping site','Payment','Amount','Paid'],num:[12],rows,total:['Total',del.length+' jobs','','','','','','','','','','',rm(sum(del,j=>j.amount)),'']};
+  h+=table(RT.jobs);
+  {const lm={};for(const j of del){const a=j.lorryNo||'(not set)';(lm[a]||=[0,0])[0]++}for(const j of col){{const a=j.collectLorryNo||'(not set)';(lm[a]||=[0,0])[1]++}}
+   const lr=Object.entries(lm).sort((x,y)=>x[0].localeCompare(y[0])).map(([k,v])=>[k,v[0],v[1],v[0]+v[1]]);
+   RT.lorries={key:'lorries',title:'Trips per lorry',cols:['Lorry','Deliveries','Collections','Total trips'],num:[1,2,3],rows:lr,total:['Total',...[0,1,2].map(i=>lr.reduce((a,r)=>a+r[i+1],0))]};h+=table(RT.lorries)}loadNames(del.flatMap(j=>[j.deliveredBy,j.collectedBy]));
  }
  $('rOut').innerHTML=h;
 }
@@ -1174,7 +1191,7 @@ $('rOut').addEventListener('click',async e=>{const b=e.target.closest('button');
 function ask(msg){return new Promise(res=>{const d=document.createElement('dialog');d.innerHTML=`<div class="db"><p style="margin:0;font-weight:700">${esc(msg)}</p><div class="bar"><button class="b red" value="y">Yes</button><button class="b alt" value="n">Cancel</button></div></div>`;document.body.append(d);d.addEventListener('click',e=>{const b=e.target.closest('button');if(b){d.close();d.remove();res(b.value==='y')}});d.addEventListener('cancel',()=>{d.remove();res(false)});d.showModal()})}
 
 /* Export: all jobs, not only the visible filter */
-addEventListener('claude:export',e=>e.detail.setRows('#jobs',S.jobs.map(j=>({'DO':j.doNo,'Bin':j.binNo,'Size':j.binSize,'Customer':j.customerName,'Address':j.address,'Delivered':fmtDT(j.deliveredAt),'Delivered by':nm(j.deliveredBy),'Delivery location':j.deliveryLoc?j.deliveryLoc.lat+','+j.deliveryLoc.lng:(j.deliveryLocText||''),'Collect by':fmtD(j.dueAt),'Status':j.status,'Collected':fmtDT(j.collectedAt),'Collected by':nm(j.collectedBy),'Collection location':j.collectLoc?j.collectLoc.lat+','+j.collectLoc.lng:(j.collectLocText||''),'Dumping site':j.siteName||'','Payment':j.payType,'Amount':j.amount??'','Paid':payOf(j).status}))));
+addEventListener('claude:export',e=>e.detail.setRows('#jobs',S.jobs.map(j=>({'DO':j.doNo,'Bin':j.binNo,'Size':j.binSize,'Lorry':j.lorryNo||'','Collect lorry':j.collectLorryNo||'','Customer':j.customerName,'Address':j.address,'Delivered':fmtDT(j.deliveredAt),'Delivered by':nm(j.deliveredBy),'Delivery location':j.deliveryLoc?j.deliveryLoc.lat+','+j.deliveryLoc.lng:(j.deliveryLocText||''),'Collect by':fmtD(j.dueAt),'Status':j.status,'Collected':fmtDT(j.collectedAt),'Collected by':nm(j.collectedBy),'Collection location':j.collectLoc?j.collectLoc.lat+','+j.collectLoc.lng:(j.collectLocText||''),'Dumping site':j.siteName||'','Payment':j.payType,'Amount':j.amount??'','Paid':payOf(j).status}))));
 
 /* ---------- boot ---------- */
 route();
@@ -1192,6 +1209,7 @@ route();
  db.collection('payments').onSnapshot(s=>{S.pays={};for(const d of s.docs)S.pays[d.id]=d.data();render();if($('dlgJob').open&&!(/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)&&$('dlgJob').contains(document.activeElement)))drawJob()},errH);
  db.collection('customers').onSnapshot(s=>{S.custs=s.docs.map(d=>({id:d.id,...d.data()}));render()},errH);
  db.collection('binsizes').onSnapshot(s=>{S.sizes=s.docs.map(d=>({id:d.id,...d.data()}));S.sizesLoaded=true;render()},errH);
+ db.collection('lorries').onSnapshot(s=>{S.lorries=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.no||'').localeCompare(b.no||''));fillLorries();render()},()=>{});
  db.collection('sites').onSnapshot(s=>{S.sites=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));render()},errH);
  if(phoneOK())db.collection('reminders').onSnapshot(s=>{S.rems={};for(const d of s.docs)S.rems[d.id]=d.data();render();if($('dlgWa').open)waDraw(true)},()=>{});
  if(phoneOK())db.collection('contacts').onSnapshot(s=>{S.contacts={};for(const d of s.docs)S.contacts[d.id]=d.data();render()},()=>{});
