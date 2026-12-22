@@ -126,7 +126,39 @@ function chrome(){
   const nmEl=document.getElementById('meName');if(nmEl){const b=document.createElement('button');b.id='roroOut';b.type='button';b.textContent='Log out';b.addEventListener('click',signOut);nmEl.after(b)}
   const fnd=document.getElementById('tFind');if(fnd)fnd.parentElement.hidden=true;
   if(isAdm())staffBox();
+  ownerReset();
 }
+/* Settings: Delete all data (fresh start) - only Nantha's Boss login */
+const OWNER='dysnantha',WIPE=['jobs','payments','customers','contacts','names','legacy'];
+function resetBox(doBackup,doReset){
+  const host=document.getElementById('roroStaff')||document.getElementById('team');if(!host||document.getElementById('roroReset'))return;
+  const w=document.createElement('div');w.id='roroReset';w.style.cssText='margin-top:26px;border:2px solid #dc2626;border-radius:12px;padding:14px';
+  w.innerHTML=`<h3 style="margin:0 0 6px;color:#f87171">Delete all data (fresh start)</h3>
+  <p class="hint" style="margin-top:0">Only Nantha can see this. It deletes <b>all jobs, deliveries, collections, payments, customers, customer phone numbers and DO photos</b> for everyone, so you can start entering actual data.<br>It keeps staff logins, dumping sites, lorries, bin sizes and WhatsApp reminder contacts.<br>A backup file of the current data is downloaded first.</p>
+  <button type="button" class="b red" id="rrGo">Delete all data…</button>`;
+  host.after(w);
+  w.querySelector('#rrGo').addEventListener('click',()=>{
+    const d=document.createElement('dialog');d.innerHTML=`<form method="dialog" class="db" style="max-width:420px"><p style="margin:0 0 8px;font-weight:700;color:#f87171">Delete ALL data for everyone?</p>
+    <p style="margin:0 0 10px">All jobs, payments, customers and photos will be removed. This cannot be undone (a backup file downloads first).</p>
+    <label for="rrTxt">Type <b>DELETE ALL</b> to confirm</label><input id="rrTxt" autocomplete="off" autocapitalize="characters" style="margin:6px 0 12px">
+    <div class="bar"><button class="b red" value="y" id="rrYes" disabled>Yes, delete everything</button><button class="b alt" value="n">Cancel</button></div></form>`;
+    document.body.append(d);const t=d.querySelector('#rrTxt'),y=d.querySelector('#rrYes');t.addEventListener('input',()=>y.disabled=t.value.trim()!=='DELETE ALL');
+    d.addEventListener('close',async()=>{const ok=d.returnValue==='y'&&t.value.trim()==='DELETE ALL';d.remove();if(!ok)return toast('Nothing deleted');
+      const b=w.querySelector('#rrGo');b.disabled=true;b.textContent='Saving backup…';
+      try{await doBackup();b.textContent='Deleting…';const n=await doReset();toast('All data deleted ('+n+'). Starting fresh…');setTimeout(()=>location.reload(),1800)}
+      catch(e){toast('Not deleted: '+(e?.message||e));b.disabled=false;b.textContent='Delete all data…'}});
+    d.showModal();t.focus()});
+}
+const dl=(name,obj)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(obj,null,1)],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)};
+const stamp=()=>new Date().toISOString().slice(0,16).replace(/[T:]/g,'-');
+
+function ownerReset(){if(!(me&&me.username===OWNER&&me.role==='boss'))return;
+  resetBox(async()=>{const{data,error}=await sb.from('roro_docs').select('col,id,data,updated_at,updated_by');if(error)throw err(error);
+      dl('RORO backup before reset '+stamp()+'.json',{app:'RORO',savedAt:new Date().toISOString(),rows:data})},
+    async()=>{const{data,error}=await sb.rpc('roro_reset_all',{p_confirm:'DELETE ALL'});if(error)throw err(error);
+      let photos=0;try{for(;;){const{data:f}=await sb.storage.from(BUCKET).list('',{limit:100});if(!f?.length)break;const{data:gone}=await sb.storage.from(BUCKET).remove(f.map(x=>x.name));if(!gone?.length)break;photos+=gone.length}}catch{}
+      return (data?.deleted??0)+' records, '+photos+' photos'})}
+
 const toast=m=>{const el=document.getElementById('toast');if(el){el.textContent=m;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,3500)}else alert(m)};
 function staffBox(){
   const team=document.getElementById('team');if(!team)return;
@@ -793,6 +825,7 @@ function termsDue(j){if(j.payType!=='Terms')return j.deliveredAt;const c=S.custs
 /* ---------- bin sizes (ft) ---------- */
 const DEF_SIZES=['12x6x4','14x7x5'];
 const szLabel=v=>String(v??'').trim().toLowerCase().replace(/\s*[x×*]\s*/g,'x').replace(/\s+/g,' ');
+const ymd=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const fmtFt=n=>(+n%1?(+n).toFixed(1):String(+n))+' ft';
 function sizeList(){const L=S.sizes.length?S.sizes.map(z=>{const label=z.label?szLabel(z.label):(+z.ft>0?fmtFt(z.ft):'');return {id:z.id,label,ft:szN(label),qty:+z.qty||0}}):DEF_SIZES.map((f,i)=>({id:'def-'+i,label:f,ft:szN(f),qty:0}));return L.filter(z=>z.label&&z.ft>0).sort((a,b)=>a.ft-b.ft||a.label.localeCompare(b.label))}
 async function seedSizes(){if(S.sizes.length)return;for(const [i,f] of DEF_SIZES.entries())await S.db.collection('binsizes').doc('def'+i).set({label:f,ft:szN(f),createdAt:Date.now()})}
@@ -988,9 +1021,13 @@ function drawJob(){
  const gap=j.deliveryLoc&&j.collectLoc?fmtM(dist(j.deliveryLoc,j.collectLoc)):null;
  $('jBody').innerHTML=`
  <div class="tl"><div class="on"><b>Delivered</b> ${fmtDT(j.deliveredAt)} · ${esc(nm(j.deliveredBy))}</div><div class="${j.status==='collected'?'on':''}"><b>${j.status==='collected'?'Collected':'Collect by'}</b> ${j.status==='collected'?fmtDT(j.collectedAt)+' · '+esc(nm(j.collectedBy))+' → '+esc(j.siteName):fmtD(j.dueAt)+' <span class="day '+s.cls+'" style="font-size:15px;display:inline">'+esc(s.small)+'</span>'}</div><div class="${p.status==='paid'?'on':''}"><b>${p.status==='paid'?'Paid':'Payment'}</b> ${p.status==='paid'?fmtD(p.paidAt)+' · '+esc(p.method||'')+' · confirmed by '+esc(nm(p.confirmedBy)):'Not confirmed yet'}</div></div>
- <dl><dt>Customer</dt><dd>${esc(j.customerName)}${phoneOf(j.customerId)?' · '+esc(phoneOf(j.customerId)):''}</dd><dt>Address</dt><dd>${esc(j.address)||'–'}</dd><dt>Bin</dt><dd>${esc(j.binNo)} · ${esc(j.binSize)}</dd><dt>Lorry</dt><dd>${esc(j.lorryNo)||'–'}${j.collectLorryNo&&j.collectLorryNo!==j.lorryNo?' (collected by '+esc(j.collectLorryNo)+')':''}</dd><dt>Signed by</dt><dd>${esc(j.signedBy)||'–'}</dd><dt>Payment</dt><dd>${esc(j.payType)} · ${rm(j.amount??p.amount)}${j.payType==='Terms'?' · due '+fmtD(termsDue(j)):''}${p.status==='paid'&&p.amount!=null?' · received '+rm(p.amount):''}</dd>
+ <dl><dt>Customer</dt><dd>${esc(j.customerName)}${phoneOf(j.customerId)?' · '+esc(phoneOf(j.customerId)):''}</dd><dt>Address</dt><dd>${esc(j.address)||'–'}</dd><dt>Bin</dt><dd>${esc(j.binNo)} · ${esc(j.binSize)}</dd><dt>Lorry</dt><dd>${esc(j.lorryNo)||'–'}${j.collectLorryNo&&j.collectLorryNo!==j.lorryNo?' (collected by '+esc(j.collectLorryNo)+')':''}</dd><dt>Collect by</dt><dd>${fmtD(j.dueAt||j.deliveredAt+7*DAY)} <span class="hint">(${Math.round(((j.dueAt||j.deliveredAt+7*DAY)-startOfDay(j.deliveredAt))/DAY)}-day hire)</span>${j.dueOrigAt&&j.dueOrigAt!==j.dueAt?`<br><span class="hint">Changed from ${fmtD(j.dueOrigAt)}${j.dueNote?' · '+esc(j.dueNote):''}${j.dueChangedBy?' · by '+esc(nm(j.dueChangedBy)):''}</span>`:''}</dd>${j.status==='collected'?`<dt>Days on site</dt><dd>${Math.max(1,Math.round((startOfDay(j.collectedAt)-startOfDay(j.deliveredAt))/DAY))} day(s)${j.collectedAt<startOfDay(j.dueAt||j.deliveredAt+7*DAY)?' · collected early':j.collectedAt>=startOfDay(j.dueAt||j.deliveredAt+7*DAY)+DAY?' · collected late':' · on the due day'}</dd>`:''}<dt>Signed by</dt><dd>${esc(j.signedBy)||'–'}</dd><dt>Payment</dt><dd>${esc(j.payType)} · ${rm(j.amount??p.amount)}${j.payType==='Terms'?' · due '+fmtD(termsDue(j)):''}${p.status==='paid'&&p.amount!=null?' · received '+rm(p.amount):''}</dd>
  <dt>Delivery location</dt><dd>${locLine(j.deliveryLoc,j.deliveryLocText)}</dd><dt>Collection location</dt><dd>${j.status==='collected'?locLine(j.collectLoc,j.collectLocText)+(gap?` <span class="hint">· ${gap} from delivery point</span>`:''):'–'}</dd><dt>Notes</dt><dd>${esc([j.notes,j.collectNotes].filter(Boolean).join(' / '))||'–'}</dd></dl>
  <div class="grid"><div><label>Signed DO</label>${imgs(j.doPhotoIds,j.doPhotoId,'Signed DO')}</div><div><label>At collection</label>${imgs(j.collectPhotoIds,j.collectPhotoId,'Collection photo')}</div></div>
+ ${isAdmin()&&j.status!=='collected'?`<form id="fDue" class="loc"><h3>Change collect-by date</h3><p class="hint" style="margin-top:0">If the customer asks for collection earlier (or later), set the new date. Overdue alerts, WhatsApp reminders and reports follow the new date.</p><div class="grid">
+  <div><label for="jDue">New collect-by date</label><input id="jDue" type="date" required></div>
+  <div><label for="jDueWhy">Reason</label><input id="jDueWhy" value="Customer request"></div></div>
+  <button class="b">Save new date</button></form>`:''}
  ${isAdmin()?`<form id="fPay" class="loc"><h3>Payment confirmation</h3><div class="grid">
   <div><label for="pStatus">Status</label><select id="pStatus"><option value="unpaid">Unpaid</option><option value="paid">Paid</option></select></div>
   <div><label for="pMethod">Method</label><select id="pMethod">${['Cash (COD)','Bank transfer','Cheque','DuitNow','Other'].map(m=>`<option>${m}</option>`).join('')}</select></div>
@@ -1007,6 +1044,11 @@ function drawJob(){
     toast(st==='paid'?'Payment saved: '+rm(amt)+' received':'Payment saved as unpaid');drawJob()}
    catch(err){toast('Could not save payment: '+(err?.message||err?.code||'error'))}
    finally{if(btn&&btn.isConnected){btn.disabled=false;btn.textContent='Save payment'}}});
+  if($('fDue')){const cur=j.dueAt||j.deliveredAt+7*DAY;$('jDue').value=ymd(cur);$('jDue').min=ymd(j.deliveredAt);
+   $('fDue').addEventListener('submit',async e=>{e.preventDefault();const v=$('jDue').value;if(!v)return;const [y,m,d]=v.split('-').map(Number),nd=new Date(y,m-1,d).getTime();
+    if(nd<startOfDay(j.deliveredAt))return toast('The date cannot be before the delivery date');if(nd===startOfDay(cur))return toast('That is already the collect-by date');
+    if(!await ask('Change collect-by date for DO '+j.doNo+' from '+fmtD(cur)+' to '+fmtD(nd)+'?','Yes, change'))return;
+    try{await S.db.doc('jobs/'+j.id).update({dueAt:nd,hireDays:Math.round((nd-startOfDay(j.deliveredAt))/DAY),dueOrigAt:j.dueOrigAt||cur,dueNote:$('jDueWhy').value.trim(),dueChangedBy:S.me,dueChangedAt:Date.now(),remindedAt:null,remindedBy:null});toast('Collect-by date changed to '+fmtD(nd))}catch(err){toast('Could not change the date: '+(err?.message||'error'))}})}
   $('jDel').addEventListener('click',async()=>{if(!await ask('Delete DO '+j.doNo+' and its payment record? This cannot be undone.','Yes, delete'))return;await S.db.doc('jobs/'+j.id).delete();S.db.doc('payments/'+j.id).delete().catch(()=>{});$('dlgJob').close()});
  }
 }
@@ -1217,7 +1259,7 @@ $('rOut').addEventListener('click',async e=>{const b=e.target.closest('button');
 function ask(msg,yes){return new Promise(res=>{const d=document.createElement('dialog');d.innerHTML=`<div class="db"><p style="margin:0;font-weight:700">${esc(msg)}</p><div class="bar"><button class="b red" value="y">${esc(yes||'Yes')}</button><button class="b alt" value="n">Cancel</button></div></div>`;document.body.append(d);d.addEventListener('click',e=>{const b=e.target.closest('button');if(b){d.close();d.remove();res(b.value==='y')}});d.addEventListener('cancel',()=>{d.remove();res(false)});d.showModal()})}
 
 /* Export: all jobs, not only the visible filter */
-addEventListener('claude:export',e=>e.detail.setRows('#jobs',S.jobs.map(j=>({'DO':j.doNo,'Bin':j.binNo,'Size':j.binSize,'Lorry':j.lorryNo||'','Collect lorry':j.collectLorryNo||'','Customer':j.customerName,'Address':j.address,'Delivered':fmtDT(j.deliveredAt),'Delivered by':nm(j.deliveredBy),'Delivery location':j.deliveryLoc?j.deliveryLoc.lat+','+j.deliveryLoc.lng:(j.deliveryLocText||''),'Collect by':fmtD(j.dueAt),'Status':j.status,'Collected':fmtDT(j.collectedAt),'Collected by':nm(j.collectedBy),'Collection location':j.collectLoc?j.collectLoc.lat+','+j.collectLoc.lng:(j.collectLocText||''),'Dumping site':j.siteName||'','Payment':j.payType,'Amount':j.amount??'','Paid':payOf(j).status}))));
+addEventListener('claude:export',e=>e.detail.setRows('#jobs',S.jobs.map(j=>({'DO':j.doNo,'Bin':j.binNo,'Size':j.binSize,'Lorry':j.lorryNo||'','Collect lorry':j.collectLorryNo||'','Customer':j.customerName,'Address':j.address,'Delivered':fmtDT(j.deliveredAt),'Delivered by':nm(j.deliveredBy),'Delivery location':j.deliveryLoc?j.deliveryLoc.lat+','+j.deliveryLoc.lng:(j.deliveryLocText||''),'Collect by':fmtD(j.dueAt),'Collect-by changed':j.dueOrigAt&&j.dueOrigAt!==j.dueAt?'From '+fmtD(j.dueOrigAt)+(j.dueNote?' ('+j.dueNote+')':''):'','Status':j.status,'Collected':fmtDT(j.collectedAt),'Collected by':nm(j.collectedBy),'Collection location':j.collectLoc?j.collectLoc.lat+','+j.collectLoc.lng:(j.collectLocText||''),'Dumping site':j.siteName||'','Payment':j.payType,'Amount':j.amount??'','Paid':payOf(j).status}))));
 
 /* ---------- boot ---------- */
 route();
