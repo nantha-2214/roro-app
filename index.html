@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1a56db">
-<title>RORO Delivery & Collection</title><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="RORO"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script>/* RORO shared backend (Supabase) for the GitHub Pages copy.
+<title>RORO Delivery & Collection</title><meta name="roro-build" content="8981730bce"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="RORO"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script>/* RORO shared backend (Supabase) for the GitHub Pages copy.
    Gives the app the same calls it uses inside Claude (db, user, assets, downloads),
    with username + password log-in and Driver / Admin / Boss levels.
    The database itself enforces the levels (row level security + a guard trigger). */
@@ -201,6 +201,14 @@ self.claude={use:async n=>{await readyP;return{db,user,assets,downloads}[n]||nul
   w.appendChild(b)})}
  const go=()=>{add(document);new MutationObserver(m=>m.forEach(r=>r.addedNodes.forEach(n=>n.nodeType===1&&add(n)))).observe(document.documentElement,{childList:true,subtree:true})};
  if(document.readyState==='loading')addEventListener('DOMContentLoaded',go);else go()})();
+
+/* Auto-update: when a newer version is on the link, reload once to get it */
+(function(){const mine=()=>document.querySelector('meta[name="roro-build"]')?.content;let busy=false;
+ async function check(){if(busy||!mine())return;busy=true;try{const r=await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'});if(!r.ok)return;
+   const m=(await r.text()).match(/<meta name="roro-build" content="([^"]+)"/);const latest=m&&m[1];
+   if(latest&&latest!==mine()&&sessionStorage.getItem('roro-upd')!==latest){sessionStorage.setItem('roro-upd',latest);const t=document.getElementById('toast');if(t){t.textContent='Updating to the new version…';t.hidden=false}
+     setTimeout(()=>location.replace(location.pathname+'?v='+latest+location.hash),700)}}catch{}finally{busy=false}}
+ addEventListener('load',()=>setTimeout(check,1500));document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')check()});setInterval(check,10*60*1000)})();
 })();
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -552,6 +560,13 @@ table th{border-bottom:1.5px solid var(--line)}
 @media(max-width:720px){.homebtn{min-height:50px;padding:0 20px 0 14px;font-size:17px;gap:10px}.homebtn svg{width:24px;height:24px}}
 @media(min-width:721px){.homebtn{min-height:46px;padding:0 18px 0 12px;font-size:16px}.homebtn svg{width:22px;height:22px}nav a[data-v=board]{--c:#15803d}}
 #home[data-mode=menu] #modeHead{display:none}
+/* bottom-bar / side-menu Home: green and bigger */
+@media(max-width:720px){
+ nav a[data-v=board]{flex:1.35 1 0;color:#15803d!important;font-weight:900;font-size:12px}
+ nav a[data-v=board] svg{width:28px!important;height:28px!important;padding:6px 16px!important;background:linear-gradient(180deg,#16a34a,#15803d)!important;color:#fff!important;border-radius:999px;box-shadow:0 4px 12px rgba(21,128,61,.35)}
+ nav a[data-v=board]:not(.on) svg{filter:saturate(.9)}
+}
+@media(min-width:721px){nav a[data-v=board]{min-height:54px;font-size:16px}nav a[data-v=board] svg{width:24px;height:24px;background:linear-gradient(180deg,#16a34a,#15803d)!important}}
 #pNums .num b{font-size:clamp(20px,2vw,30px)!important;overflow-wrap:anywhere}@media(max-width:720px){#pNums{grid-template-columns:1fr 1fr!important}#pNums .num b{font-size:22px!important;white-space:nowrap;overflow-wrap:normal}}
 .setstack{gap:18px}.setstack>div{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:var(--sh)}@media(max-width:720px){.setstack>div{padding:14px}}
 </style>
