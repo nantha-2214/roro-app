@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1a56db">
-<title>RORO Delivery & Collection</title><meta name="roro-build" content="9d23aeb857"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="RORO"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script>/* RORO shared backend (Supabase) for the GitHub Pages copy.
+<title>RORO Delivery & Collection</title><meta name="roro-build" content="8b3b48f26f"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="RORO"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script>/* RORO shared backend (Supabase) for the GitHub Pages copy.
    Gives the app the same calls it uses inside Claude (db, user, assets, downloads),
    with username + password log-in and Driver / Admin / Boss levels.
    The database itself enforces the levels (row level security + a guard trigger). */
@@ -684,7 +684,7 @@ html body>header,html body header{border-top:8px solid #facc15!important}
     <div class="full"><label for="dAddr">Site address</label><input id="dAddr" placeholder="Street, area, town"></div>
     <div data-phone hidden><label for="dPhone">Customer phone <span class="hint">(admin & boss only)</span></label><input id="dPhone" type="tel" inputmode="tel"></div>
     <div><label for="dPay">Payment</label><select id="dPay"><option value="COD">COD</option><option value="Terms">Terms</option></select></div>
-    <div><label for="dAmtSel">Amount (RM)</label><select id="dAmtSel"><option value="">— Choose amount —</option><option>250</option><option>300</option><option>350</option><option>400</option><option>450</option><option>500</option><option value="other">Other — key in</option></select><input id="dAmt" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Key in amount, e.g. 380" aria-label="Amount (RM), key in" hidden style="margin-top:8px"></div>
+    <div><label for="dAmtSel">Amount (RM)</label><select id="dAmtSel"><option value="">— Choose amount —</option><option value="other">Other — key in</option></select><input id="dAmt" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Key in amount, e.g. 380" aria-label="Amount (RM), key in" hidden style="margin-top:8px"></div>
     <div><label for="dSign">Signed by (customer rep)</label><input id="dSign" placeholder="Name on DO"></div>
     <div><label for="dHire">Hire days before collection</label><input id="dHire" type="number" min="1" max="30" value="7"></div>
     <div class="full loc" id="dLoc">
@@ -755,6 +755,12 @@ html body>header,html body header{border-top:8px solid #facc15!important}
     <div id="lorries"></div>
     <form class="bar" id="fLorry" style="margin-top:10px"><input id="lName" placeholder="Lorry number, e.g. WXY 1234" aria-label="New lorry number" autocapitalize="characters"><button class="b">Add</button></form>
     <p class="hint">Drivers choose from this list when they deliver or collect.</p>
+   </div>
+   <div>
+    <h2 style="margin-bottom:12px">Delivery rates (RM)</h2>
+    <div id="rates"></div>
+    <form class="bar" id="fRate" style="margin-top:10px"><input id="rAmt" type="number" min="1" step="0.01" inputmode="decimal" placeholder="New rate, e.g. 550" aria-label="New delivery rate (RM)"><button class="b">Add</button></form>
+    <p class="hint">These amounts show in the <b>Amount</b> drop-down on New RORO delivery. Drivers can still pick <b>Other — key in</b> for any other price. To change a rate, add the new one and remove the old one.</p>
    </div>
    <div>
     <h2 style="margin-bottom:6px">RORO bins at yard (by size)</h2>
@@ -843,7 +849,7 @@ html body>header,html body header{border-top:8px solid #facc15!important}
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const DAY=864e5;
-const S={contacts:{},rems:{},db:null,user:null,assets:null,me:null,role:'driver',isOwner:false,canEdit:false,jobs:[],pays:{},custs:[],sites:[],lorries:[],sizes:[],sizesLoaded:false,staff:{},names:{},filt:'site',pfilt:'unpaid',view:'board',loaded:false};
+const S={contacts:{},rems:{},db:null,user:null,assets:null,me:null,role:'driver',isOwner:false,canEdit:false,jobs:[],pays:{},custs:[],sites:[],lorries:[],rates:[],ratesLoaded:false,sizes:[],sizesLoaded:false,staff:{},names:{},filt:'site',pfilt:'unpaid',view:'board',loaded:false};
 const fmtD=t=>t?new Date(t).toLocaleDateString(undefined,{day:'numeric',month:'short'}):'–';
 const fmtDT=t=>t?new Date(t).toLocaleString(undefined,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'–';
 const rm=n=>n==null||n===''?'–':'RM '+Number(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -979,6 +985,19 @@ async function yardSave(){const ins=[...document.querySelectorAll('[data-ytot]')
  for(const i of ins)await sizeSave(i.dataset.ytot,i.dataset.ylab,Math.round(+i.value||0));
  delete $('yardSet').dataset.edit;render();toast('Bin stock saved')}
 
+/* delivery rates (Settings) feed the Amount drop-down */
+const DEF_RATES=[250,300,350,400,450,500];
+const rateId=a=>'r'+String(Math.round(a*100));
+function rateList(){const L=S.rates.length?S.rates.map(r=>+r.amount).filter(a=>a>0):DEF_RATES.slice();return [...new Set(L)].sort((a,b)=>a-b)}
+async function seedRates(){if(S.rates.length)return;for(const a of DEF_RATES)await S.db.doc('rates/'+rateId(a)).set({amount:a,createdAt:Date.now()},{merge:true})}
+async function rateAdd(a){a=Math.round(a*100)/100;if(!(a>0))return toast('Enter an amount, e.g. 550');if(rateList().includes(a))return toast('RM '+a.toFixed(2)+' is already in the list');
+ try{await seedRates();await S.db.doc('rates/'+rateId(a)).set({amount:a,createdAt:Date.now()});$('rAmt').value='';toast('Added RM '+a.toFixed(2))}catch{toast('Only admins and bosses can change rates')}}
+async function rateDel(a){try{await seedRates();await S.db.doc('rates/'+rateId(a)).delete()}catch{toast('Only admins and bosses can change rates')}}
+function fillAmounts(){const sel=$('dAmtSel');if(!sel)return;const cur=sel.value,typed=$('dAmt').value;const L=rateList();
+ sel.innerHTML='<option value="">— Choose amount —</option>'+L.map(a=>`<option value="${a}">${a%1?a.toFixed(2):a}</option>`).join('')+'<option value="other">Other — key in</option>';
+ if(cur&&[...sel.options].some(o=>o.value===cur))sel.value=cur;else if(cur&&cur!==''){sel.value='other'}
+ if(sel.value==='other'){$('dAmt').hidden=false;$('dAmt').value=typed}else $('dAmt').hidden=true}
+document.addEventListener('submit',e=>{if(e.target.id==='fRate'){e.preventDefault();rateAdd(+$('rAmt').value)}});
 /* amount drop-down on New RORO delivery: pick a price or key in */
 function syncAmt(){const sel=$('dAmtSel'),inp=$('dAmt');if(!sel)return;const v=sel.value;
  if(v==='other'){inp.hidden=false;inp.value='';inp.focus()}else{inp.hidden=true;inp.value=v}}
@@ -991,7 +1010,7 @@ function render(){
  else if(S.view==='customers')renderCusts();
  else if(S.view==='settings'){renderSettings();try{renderBoard()}catch{}}
  else if(S.view==='reports')renderReports();
- else if(S.view==='deliver')fillDeliverSelects();
+ else if(S.view==='deliver'){fillDeliverSelects();if(!$('dAmtSel').options.length||$('dAmtSel').options.length<3)fillAmounts()}
 }
 function renderBoard(){
  const now=Date.now(),open=S.jobs.filter(j=>j.status!=='collected'),st=open.map(j=>jobState(j,now));
@@ -1068,6 +1087,7 @@ function renderSettings(){
  $('rList').innerHTML=R.length?R.map(([id,r])=>`<div class="p"><span><b>${esc(r.name)}</b> · ${esc(cap(r.role))} · ${esc(r.wa)}</span><button class="b alt sm" data-rdel="${esc(id)}">Remove</button></div>`).join(''):'<p class="empty" style="padding:8px 0">No contacts yet. Add drivers, admins and bosses who should get reminders.</p>';
  {const out=yardOut;
  $('sizes').innerHTML=sizeList().length?`<table class="ztab"><thead><tr><th>Size</th><th>At yard now</th><th></th></tr></thead><tbody>${sizeList().map(z=>{const o=out(z.label);return `<tr><td><input value="${esc(z.label)}" data-zin="${esc(z.id)}" aria-label="Bin size" style="width:120px"></td><td><input type="number" min="0" step="1" inputmode="numeric" value="${Math.max(0,z.qty-o)}" data-zqty="${esc(z.id)}" aria-label="Bins at yard now, ${esc(z.label)}"></td><td class="za"><button class="b sm" data-zsave="${esc(z.id)}">Save</button><button class="b alt sm" data-zdel="${esc(z.id)}">Remove</button></td></tr>`}).join('')}</tbody></table>`:'<p class="hint">No sizes yet. Add one below.</p>'}
+ $('rates').innerHTML=rateList().map(a=>`<div class="bar" style="border-bottom:1px solid var(--line);padding-bottom:8px"><b style="flex:1">RM ${esc(a.toFixed(2))}</b><button class="b alt sm" data-rtdel="${esc(String(a))}">Remove</button></div>`).join('')||'<p class="hint">No rates. Add one below.</p>';
  $('lorries').innerHTML=S.lorries.length?S.lorries.map(l=>`<div class="bar" style="border-bottom:1px solid var(--line);padding-bottom:8px"><b style="flex:1">${esc(l.no)}</b><button class="b alt sm" data-ldel="${esc(l.id)}">Remove</button></div>`).join(''):'<p class="empty" style="padding:8px 0">No lorries yet. Add your lorry numbers here.</p>';
  $('sites').innerHTML=S.sites.length?S.sites.map(s=>`<div class="bar" style="border-bottom:1px solid var(--line);padding-bottom:8px"><b style="flex:1">${esc(s.name)}</b><button class="b alt sm" data-sdel="${esc(s.id)}">Remove</button></div>`).join(''):'<p class="empty" style="padding:8px 0">No sites yet. Collections will use “Dumping Site A” until you add one.</p>';
  const ids=Object.keys(S.staff);
@@ -1244,6 +1264,7 @@ document.addEventListener('click',async e=>{
  if(t.dataset.ysave!=null)yardSave();
  if(t.dataset.zdel){if(await ask('Remove this bin size from the list? Jobs already logged keep their size.','Yes, remove'))sizeDel(t.dataset.zdel)}
  if(t.dataset.zsave){const v=document.querySelector(`[data-zin="${t.dataset.zsave}"]`).value,y=+document.querySelector(`[data-zqty="${t.dataset.zsave}"]`).value;sizeSave(t.dataset.zsave,v,y+yardOut(v))}
+ if(t.dataset.rtdel){if(await ask('Remove RM '+(+t.dataset.rtdel).toFixed(2)+' from the Amount drop-down? Jobs already logged keep their amount.','Yes, remove'))rateDel(+t.dataset.rtdel)}
  if(t.dataset.ldel){if(await ask('Remove this lorry from the list? Jobs already logged keep their lorry number.','Yes, remove'))S.db.doc('lorries/'+t.dataset.ldel).delete().catch(()=>toast('Only admins and bosses can change lorries'))}
  if(t.dataset.sdel){if(await ask('Remove this dumping site from the list? Past collections keep the site name.','Yes, remove'))S.db.doc('sites/'+t.dataset.sdel).delete()}
  if(t.dataset.wa)openWa([t.dataset.wa]);
@@ -1440,6 +1461,7 @@ route();
  db.collection('payments').onSnapshot(s=>{S.pays={};for(const d of s.docs)S.pays[d.id]=d.data();render();if($('dlgJob').open&&!(/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)&&$('dlgJob').contains(document.activeElement)))drawJob()},errH);
  db.collection('customers').onSnapshot(s=>{S.custs=s.docs.map(d=>({id:d.id,...d.data()}));render()},errH);
  db.collection('binsizes').onSnapshot(s=>{S.sizes=s.docs.map(d=>({id:d.id,...d.data()}));S.sizesLoaded=true;render()},errH);
+ db.collection('rates').onSnapshot(s=>{S.rates=s.docs.map(d=>({id:d.id,...d.data()}));S.ratesLoaded=true;fillAmounts();render()},()=>{});
  db.collection('lorries').onSnapshot(s=>{S.lorries=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.no||'').localeCompare(b.no||''));fillLorries();render()},()=>{});
  db.collection('sites').onSnapshot(s=>{S.sites=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));render()},errH);
  if(phoneOK())db.collection('reminders').onSnapshot(s=>{S.rems={};for(const d of s.docs)S.rems[d.id]=d.data();render();if($('dlgWa').open)waDraw(true)},()=>{});
