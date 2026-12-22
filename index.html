@@ -158,6 +158,17 @@ async function start(){css();
 if(document.readyState==='loading')addEventListener('DOMContentLoaded',start);else start();
 
 self.claude={use:async n=>{await readyP;return{db,user,assets,downloads}[n]||null}};
+
+/* Show / Hide button on every password box */
+(function(){const st=document.createElement('style');st.textContent=`.pwwrap{position:relative;display:block;flex:1 1 190px;min-width:190px}.pwwrap>input{width:100%!important;box-sizing:border-box;padding-right:72px!important;min-width:0!important}.pwbtn{position:absolute;right:6px;top:50%;transform:translateY(-50%);min-height:34px!important;width:auto!important;margin:0!important;padding:0 10px!important;border-radius:6px;border:1px solid #64748b!important;background:#1e293b!important;color:#fcd34d!important;font:700 13px/1 inherit;cursor:pointer}`;
+ (document.head||document.documentElement).appendChild(st);
+ function add(root){(root.querySelectorAll?root:document).querySelectorAll('input[type=password]:not([data-pweye])').forEach(i=>{i.dataset.pweye='1';const w=document.createElement('span');w.className='pwwrap';
+  i.parentNode.insertBefore(w,i);w.appendChild(i);
+  const b=document.createElement('button');b.type='button';b.className='pwbtn';b.textContent='Show';b.setAttribute('aria-label','Show password');
+  b.addEventListener('click',()=>{const show=i.type==='password';i.type=show?'text':'password';b.textContent=show?'Hide':'Show';b.setAttribute('aria-label',show?'Hide password':'Show password');i.focus()});
+  w.appendChild(b)})}
+ const go=()=>{add(document);new MutationObserver(m=>m.forEach(r=>r.addedNodes.forEach(n=>n.nodeType===1&&add(n)))).observe(document.documentElement,{childList:true,subtree:true})};
+ if(document.readyState==='loading')addEventListener('DOMContentLoaded',go);else go()})();
 })();
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
