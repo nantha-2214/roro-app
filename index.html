@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1a56db">
-<title>RORO Delivery & Collection</title><meta name="roro-build" content="6e328335e8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="RORO"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script>/* RORO shared backend (Supabase) for the GitHub Pages copy.
+<title>RORO Delivery & Collection</title><meta name="roro-build" content="9d23aeb857"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="RORO"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script>/* RORO shared backend (Supabase) for the GitHub Pages copy.
    Gives the app the same calls it uses inside Claude (db, user, assets, downloads),
    with username + password log-in and Driver / Admin / Boss levels.
    The database itself enforces the levels (row level security + a guard trigger). */
@@ -560,6 +560,10 @@ table th{border-bottom:1.5px solid var(--line)}
 @media(max-width:720px){.homebtn{min-height:50px;padding:0 20px 0 14px;font-size:17px;gap:10px}.homebtn svg{width:24px;height:24px}}
 @media(min-width:721px){.homebtn{min-height:46px;padding:0 18px 0 12px;font-size:16px}.homebtn svg{width:22px;height:22px}nav a[data-v=board]{--c:#15803d}}
 #home[data-mode=menu] #modeHead{display:none}
+/* New RORO delivery: key fields in light green */
+#dCust,#dCustNew,#dDo,#dBin,#dSize,#dPay,#dAmtSel,#dAmt{background:#dcfce7!important;color:#14532d!important;border-color:#86efac!important;font-weight:600}
+#dCustNew::placeholder,#dDo::placeholder,#dBin::placeholder,#dAmt::placeholder{color:#4d7c5f!important;font-weight:500}
+#dCust option,#dSize option,#dPay option,#dAmtSel option{background:#fff;color:#111}
 /* thick yellow line on top of the title bar */
 html body>header,html body header{border-top:8px solid #facc15!important}
 /* Save = green, Delete / Remove = red */
@@ -674,13 +678,13 @@ html body>header,html body header{border-top:8px solid #facc15!important}
      <label for="dSwapJob">Collect the filled bin at this customer</label><select id="dSwapJob"></select>
      <div id="dSwapMore" style="margin-top:8px"><label for="dSwapSite">Take the garbage to (landfill)</label><select id="dSwapSite"></select></div></div>
     <div><label for="dDo">DO number</label><input id="dDo" required placeholder="DO-"></div>
-    <div><label for="dBin">Bin number</label><input id="dBin" required placeholder="e.g. RB-014"></div>
+    <div><label for="dBin">RORO Bin No.</label><input id="dBin" required placeholder="e.g. RB-014"></div>
     <div><label for="dSize">Bin size</label><select id="dSize"></select></div>
     <div><label for="dLorry">Lorry number</label><select id="dLorry"></select></div>
     <div class="full"><label for="dAddr">Site address</label><input id="dAddr" placeholder="Street, area, town"></div>
     <div data-phone hidden><label for="dPhone">Customer phone <span class="hint">(admin & boss only)</span></label><input id="dPhone" type="tel" inputmode="tel"></div>
     <div><label for="dPay">Payment</label><select id="dPay"><option value="COD">COD</option><option value="Terms">Terms</option></select></div>
-    <div><label for="dAmt">Amount (RM)</label><input id="dAmt" type="number" min="0" step="0.01" inputmode="decimal"></div>
+    <div><label for="dAmtSel">Amount (RM)</label><select id="dAmtSel"><option value="">— Choose amount —</option><option>250</option><option>300</option><option>350</option><option>400</option><option>450</option><option>500</option><option value="other">Other — key in</option></select><input id="dAmt" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Key in amount, e.g. 380" aria-label="Amount (RM), key in" hidden style="margin-top:8px"></div>
     <div><label for="dSign">Signed by (customer rep)</label><input id="dSign" placeholder="Name on DO"></div>
     <div><label for="dHire">Hire days before collection</label><input id="dHire" type="number" min="1" max="30" value="7"></div>
     <div class="full loc" id="dLoc">
@@ -975,6 +979,10 @@ async function yardSave(){const ins=[...document.querySelectorAll('[data-ytot]')
  for(const i of ins)await sizeSave(i.dataset.ytot,i.dataset.ylab,Math.round(+i.value||0));
  delete $('yardSet').dataset.edit;render();toast('Bin stock saved')}
 
+/* amount drop-down on New RORO delivery: pick a price or key in */
+function syncAmt(){const sel=$('dAmtSel'),inp=$('dAmt');if(!sel)return;const v=sel.value;
+ if(v==='other'){inp.hidden=false;inp.value='';inp.focus()}else{inp.hidden=true;inp.value=v}}
+document.addEventListener('change',e=>{if(e.target.id==='dAmtSel')syncAmt()});
 /* ---------- render ---------- */
 function render(){
  if(S.view==='board')renderBoard();
@@ -1130,7 +1138,7 @@ $('fDel').addEventListener('submit',async e=>{
    try{await S.db.doc('jobs/'+swap.id).update({status:'collected',collectedAt:now,collectedBy:S.me,collectLoc:pos||null,collectLocText:loc?.text||$('dAddr').value.trim(),collectPhotoId:null,collectPhotoIds:[],siteId:so?.value||'A',siteName:so?.textContent||'Dumping Site A',collectNotes:'Exchange: swapped with empty bin '+$('dBin').value.trim()+' (DO '+$('dDo').value.trim()+')',collectLorryNo:lorryNorm($('dLorry').value)});swapMsg=' · filled bin '+swap.binNo+' collected to '+(so?.textContent||'landfill')}
    catch(err){swapMsg=' · but bin '+swap.binNo+' was NOT marked collected: '+(err?.message||'error')}}
   try{localStorage.setItem('roro:lastLorry',lorryNorm($('dLorry').value))}catch{}
-  $('fDel').reset();$('dSwapJob').dataset.pick='';dW.reset();dP.reset();$('dMatch').hidden=true;$('dSize').value='';fillDeliverSelects();
+  $('fDel').reset();syncAmt();$('dSwapJob').dataset.pick='';dW.reset();dP.reset();$('dMatch').hidden=true;$('dSize').value='';fillDeliverSelects();
   toast('Delivery saved — collect by '+fmtD(due)+swapMsg);S.filt='site';[...$('filt').children].forEach(b=>b.classList.toggle('on',b.dataset.f==='site'));S.pendMode='status';location.hash='#board';
  }catch(err){toast('Could not save: '+(err?.message||err?.code||'error'))}
  btn.disabled=false;btn.textContent='Confirm delivery';
