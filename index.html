@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1a56db">
-<title>RORO Delivery & Collection</title><meta name="roro-build" content="fa8bc3d908"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="RORO"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script>/* RORO shared backend (Supabase) for the GitHub Pages copy.
+<title>RORO Delivery & Collection</title><meta name="roro-build" content="6a35acc4d1"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="RORO"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script>/* RORO shared backend (Supabase) for the GitHub Pages copy.
    Gives the app the same calls it uses inside Claude (db, user, assets, downloads),
    with username + password log-in and Driver / Admin / Boss levels.
    The database itself enforces the levels (row level security + a guard trigger). */
@@ -560,6 +560,11 @@ table th{border-bottom:1.5px solid var(--line)}
 @media(max-width:720px){.homebtn{min-height:50px;padding:0 20px 0 14px;font-size:17px;gap:10px}.homebtn svg{width:24px;height:24px}}
 @media(min-width:721px){.homebtn{min-height:46px;padding:0 18px 0 12px;font-size:16px}.homebtn svg{width:22px;height:22px}nav a[data-v=board]{--c:#15803d}}
 #home[data-mode=menu] #modeHead{display:none}
+/* thick yellow line on top of the title bar */
+html body>header,html body header{border-top:8px solid #facc15!important}
+/* Save = green, Delete / Remove = red */
+.b.is-save,button.is-save{background:linear-gradient(180deg,#16a34a,#15803d)!important;border-color:#15803d!important;color:#fff!important;box-shadow:0 4px 12px rgba(21,128,61,.3)!important}
+.b.is-del,button.is-del{background:linear-gradient(180deg,#dc2626,#b91c1c)!important;border-color:#b91c1c!important;color:#fff!important;box-shadow:0 4px 12px rgba(185,28,28,.3)!important}
 /* 3D dashboard buttons */
 .qb,.statbtn.sb,.so{position:relative;border:0!important;background-image:linear-gradient(180deg,rgba(255,255,255,.28) 0%,rgba(255,255,255,.06) 45%,rgba(0,0,0,.18) 100%)!important;
  box-shadow:inset 0 2px 0 rgba(255,255,255,.35),inset 0 -5px 0 rgba(0,0,0,.28),0 7px 0 rgba(0,0,0,.38),0 12px 22px rgba(0,0,0,.28)!important;
@@ -752,6 +757,7 @@ table th{border-bottom:1.5px solid var(--line)}
     <p class="hint" style="margin-top:0">These sizes show in the Bin size list when a driver logs a delivery. Type how many bins of each size are <b>at the yard now</b> and press Save. The app keeps this up to date as bins go out and come back. See the full count in <b>RORO Summary → Roro Bin Stock</b>.</p>
     <div id="sizes"></div>
     <form class="bar" id="fSize" style="margin-top:10px"><input id="zNew" placeholder="Size, e.g. 12x6x4" aria-label="New bin size" style="max-width:170px"><input id="zQty" type="number" min="0" step="1" inputmode="numeric" placeholder="At yard" aria-label="Bins at yard now" style="max-width:110px"><span style="font-weight:700">at yard</span><button class="b">Add</button></form>
+    <div class="yard" id="yardSet" style="margin-top:14px"></div>
    </div>
    <div>
     <h2 style="margin-bottom:12px">Team roles</h2>
@@ -976,6 +982,7 @@ function renderBoard(){
   {const g={};oth.forEach(j=>{const n=szN(j.binSize),k=(j.binSize?String(j.binSize):'No size')+' *';g[k]=(g[k]||0)+1});Object.entries(g).forEach(([k,c])=>rows.push([k,c,c,0]))}
   const tot=rows.reduce((a,r)=>a+r[1],0),dl=rows.reduce((a,r)=>a+r[2],0),bal=rows.reduce((a,r)=>a+r[3],0),cl=n=>n<0?' neg':'';
   $('yard').innerHTML=`<h3>Roro Bin Stock</h3><div class="ybig"><div><b>${tot}</b><span>Total bins</span></div><div><b>${dl}</b><span>Delivered (on site)</span></div><div class="bal${cl(bal)}"><b>${bal}</b><span>Balance at yard</span></div></div>`+(tot?`<table class="ytab"><thead><tr><th>Size</th><th>Total</th><th>Delivered</th><th>At yard</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r[0])}</td><td>${r[1]}</td><td>${r[2]}</td><td class="${r[3]<0?'neg':'ok'}">${r[3]}</td></tr>`).join('')}<tr class="ysum"><td>Total</td><td>${tot}</td><td>${dl}</td><td class="${bal<0?'neg':'ok'}">${bal}</td></tr>${other?`<tr><td colspan="4" class="hint" style="text-align:left">* Size not in Settings (${esc([...new Set(oth.map(j=>j.binSize||'no size'))].join(', '))}). Add it in Settings with its count at the yard.</td></tr>`:''}</tbody></table>`:`<p class="hint">Set how many bins you own in <b>Settings → RORO bin sizes</b> to see the balance at the yard.</p>`)}
+  if($('yardSet'))$('yardSet').innerHTML=$('yard').innerHTML;
  const N=[['On site',open.length,'','site'],['Due in 2 days',st.filter(s=>s.k==='soon').length,'amb','soon'],['Overdue',st.filter(s=>s.k==='late').length,'red','late'],['Delivered today',delToday,'','deltoday'],['Collected today',colToday,'','coltoday'],['Unpaid jobs',unpaid,unpaid?'red':'','unpaid']];
  {const late=st.filter(s=>s.k==='late').length,today=st.filter(s=>s.k==='soon'&&s.left===0).length,a=$('dueAlert');a.hidden=!(late||today);
   $('dueTxt').textContent=(late?late+' bin'+(late>1?'s':'')+' overdue for collection':'')+(late&&today?' · ':'')+(today?today+' due today':'');$('waOpen').hidden=!phoneOK()}
@@ -1418,5 +1425,13 @@ route();
 }
 </script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#fDel input,#fDel textarea,#fDel select,#fCust input,#fCust select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+<script>
+/* colour Save buttons green and Delete/Remove buttons red, wherever they appear */
+(function(){const SAVE=/^(save|collection done|add\b|update)/i,DEL=/^(delete|remove|yes, ?(delete|remove))/i;
+ function tag(root){(root.querySelectorAll?root:document).querySelectorAll('button,label.b').forEach(b=>{if(b.closest('nav')||b.classList.contains('x')||b.classList.contains('pwbtn'))return;const t=(b.textContent||'').trim();
+  b.classList.toggle('is-del',DEL.test(t));b.classList.toggle('is-save',!DEL.test(t)&&SAVE.test(t))})}
+ let q=0;new MutationObserver(()=>{if(!q){q=1;requestAnimationFrame(()=>{q=0;tag(document)})}}).observe(document.documentElement,{childList:true,subtree:true,characterData:true});
+ tag(document)})();
+</script>
 </body>
 </html>
