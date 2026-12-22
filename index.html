@@ -737,7 +737,7 @@ async function upload(file){
 /* Photo widget: camera snap or gallery, up to max photos */
 function photoWidget(P,max,onAdd){
  const box=$(P+'Shots'),w={files:[],reset(){w.files=[];draw()}};
- function draw(){box.innerHTML='';w.files.forEach((f,i)=>{const d=document.createElement('div');d.className='shot';const im=document.createElement('img');im.src=f.url;im.alt='Photo '+(i+1);const x=document.createElement('button');x.type='button';x.textContent='×';x.ariaLabel='Remove photo '+(i+1);x.onclick=()=>{URL.revokeObjectURL(f.url);w.files.splice(i,1);draw()};d.append(im,x);box.append(d)})}
+ function draw(){box.innerHTML='';w.files.forEach((f,i)=>{const d=document.createElement('div');d.className='shot';const im=document.createElement('img');im.src=f.url;im.alt='Photo '+(i+1);const x=document.createElement('button');x.type='button';x.textContent='×';x.ariaLabel='Remove photo '+(i+1);x.onclick=async()=>{if(!await ask('Remove photo '+(i+1)+'?','Yes, remove'))return;URL.revokeObjectURL(f.url);w.files.splice(i,1);draw()};d.append(im,x);box.append(d)})}
  async function add(e){for(const f of [...e.target.files]){if(w.files.length>=max){toast('Up to '+max+' photos');break}w.files.push({file:f,url:URL.createObjectURL(f)});try{const g=exifGps(await f.slice(0,262144).arrayBuffer());if(g)onAdd?.(g)}catch{}}e.target.value='';draw()}
  $(P+'Cam').addEventListener('change',add);$(P+'Gal').addEventListener('change',add);
  return w;
@@ -953,7 +953,7 @@ $('fDel').addEventListener('submit',async e=>{
 
 /* ---------- collection ---------- */
 let colJob=null;
-const cW=locWidget('c',p=>{const d=colJob?.deliveryLoc;$('cDist').textContent=p&&d?fmtM(dist(p,d))+' from the delivery point':''});
+const cW=locWidget('c',null,true);
 function openCollect(id){
  colJob=S.jobs.find(j=>j.id===id);if(!colJob)return;
  $('colTitle').textContent='Collect bin '+colJob.binNo+' · '+(colJob.customerName||'');
@@ -962,11 +962,11 @@ function openCollect(id){
  $('cSite').innerHTML=sites.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
  $('dlgCol').showModal();
 }
-const cP=photoWidget('c',3,g=>{if(!cW.pos)cW.set(g,'From photo')});
+const cP=photoWidget('c',3);
 $('fCol').addEventListener('submit',async e=>{
  e.preventDefault();if(!colJob)return;
  const cl=cW.value();
- if(!cl&&!await ask('No collection location given. Admin will have no location proof. Save anyway?'))return;
+ if(!cl&&!await ask('No collection location typed. Save without a collection location?'))return;
  const b=$('cSave');b.disabled=true;b.textContent='Saving…';
  try{
   const photoIds=await uploadAll(cP);
@@ -1007,7 +1007,7 @@ function drawJob(){
     toast(st==='paid'?'Payment saved: '+rm(amt)+' received':'Payment saved as unpaid');drawJob()}
    catch(err){toast('Could not save payment: '+(err?.message||err?.code||'error'))}
    finally{if(btn&&btn.isConnected){btn.disabled=false;btn.textContent='Save payment'}}});
-  $('jDel').addEventListener('click',async()=>{if(!await ask('Delete DO '+j.doNo+'? This cannot be undone.'))return;await S.db.doc('jobs/'+j.id).delete();S.db.doc('payments/'+j.id).delete().catch(()=>{});$('dlgJob').close()});
+  $('jDel').addEventListener('click',async()=>{if(!await ask('Delete DO '+j.doNo+' and its payment record? This cannot be undone.','Yes, delete'))return;await S.db.doc('jobs/'+j.id).delete();S.db.doc('payments/'+j.id).delete().catch(()=>{});$('dlgJob').close()});
  }
 }
 
@@ -1019,7 +1019,7 @@ $('cAdd').addEventListener('click',()=>openCust());
 $('fCust').addEventListener('submit',async e=>{e.preventDefault();const p=parsePin($('cuPin').value);
  const phone=$('cuPhone').value.trim(),data={name:$('cuName').value.trim(),address:$('cuAddr').value.trim(),payType:$('cuPay').value,termsDays:+$('cuTerms').value||0,lat:p?p.lat:null,lng:p?p.lng:null};
  try{let id=editCust?.id;if(id)await S.db.doc('customers/'+id).update(data);else{const ref=S.db.collection('customers').doc();id=ref.id;await ref.set({...data,createdAt:Date.now(),createdBy:S.me})}await savePhone(id,phone);$('dlgCust').close();toast('Customer saved')}catch{toast('Could not save customer')}});
-$('cuDel').addEventListener('click',async()=>{if(!editCust||!await ask('Delete '+editCust.name+'? Past jobs keep their name.'))return;await S.db.doc('customers/'+editCust.id).delete();S.db.doc('contacts/'+editCust.id).delete().catch(()=>{});$('dlgCust').close()});
+$('cuDel').addEventListener('click',async()=>{if(!editCust||!await ask('Delete customer '+editCust.name+'? Past jobs keep their name. This cannot be undone.','Yes, delete'))return;await S.db.doc('customers/'+editCust.id).delete();S.db.doc('contacts/'+editCust.id).delete().catch(()=>{});$('dlgCust').close()});
 
 /* ---------- settings ---------- */
 $('fSize').addEventListener('submit',e=>{e.preventDefault();const v=$('zNew').value;sizeAdd(v,+$('zQty').value+yardOut(v))});
@@ -1037,13 +1037,13 @@ document.addEventListener('click',async e=>{
  if(t.dataset.col){$('dlgJob').open&&$('dlgJob').close();openCollect(t.dataset.col)}
  if(t.dataset.job)openJob(t.dataset.job);
  if(t.dataset.cust)openCust(t.dataset.cust);
- if(t.dataset.zdel){if(await ask('Remove this bin size? Jobs already logged keep their size.'))sizeDel(t.dataset.zdel)}
+ if(t.dataset.zdel){if(await ask('Remove this bin size from the list? Jobs already logged keep their size.','Yes, remove'))sizeDel(t.dataset.zdel)}
  if(t.dataset.zsave){const v=document.querySelector(`[data-zin="${t.dataset.zsave}"]`).value,y=+document.querySelector(`[data-zqty="${t.dataset.zsave}"]`).value;sizeSave(t.dataset.zsave,v,y+yardOut(v))}
- if(t.dataset.ldel){if(await ask('Remove this lorry from the list?'))S.db.doc('lorries/'+t.dataset.ldel).delete().catch(()=>toast('Only admins and bosses can change lorries'))}
- if(t.dataset.sdel){if(await ask('Remove this dumping site?'))S.db.doc('sites/'+t.dataset.sdel).delete()}
+ if(t.dataset.ldel){if(await ask('Remove this lorry from the list? Jobs already logged keep their lorry number.','Yes, remove'))S.db.doc('lorries/'+t.dataset.ldel).delete().catch(()=>toast('Only admins and bosses can change lorries'))}
+ if(t.dataset.sdel){if(await ask('Remove this dumping site from the list? Past collections keep the site name.','Yes, remove'))S.db.doc('sites/'+t.dataset.sdel).delete()}
  if(t.dataset.wa)openWa([t.dataset.wa]);
- if(t.dataset.rdel){if(await ask('Remove this reminder contact?'))S.db.doc('reminders/'+t.dataset.rdel).delete()}
- if(t.dataset.tdel){if(await ask('Remove '+nm(t.dataset.tdel)+' from the team list? They become a driver.'))S.db.doc('staff/'+t.dataset.tdel).delete()}
+ if(t.dataset.rdel){if(await ask('Remove this WhatsApp reminder contact?','Yes, remove'))S.db.doc('reminders/'+t.dataset.rdel).delete()}
+ if(t.dataset.tdel){if(await ask('Remove '+nm(t.dataset.tdel)+'? Their login is deleted and they can no longer log in. This cannot be undone.','Yes, remove'))S.db.doc('staff/'+t.dataset.tdel).delete()}
  {const tl=e.target.closest('[data-tile]');if(tl){const k=tl.dataset.tile;if(k==='unpaid'&&isAdmin()){S.pfilt='unpaid';[...$('pFilt').children].forEach(b=>b.classList.toggle('on',b.dataset.f==='unpaid'));location.hash='#payments';return}S.filt=k==='unpaid'?'all':k;[...$('filt').children].forEach(b=>b.classList.toggle('on',b.dataset.f===S.filt));renderBoard();setMode('status');return}}
  {const pt=e.target.closest('[data-ptile]');if(pt){S.pfilt=pt.dataset.ptile;[...$('pFilt').children].forEach(b=>b.classList.toggle('on',b.dataset.f===S.pfilt));renderPays();$('pFilt').scrollIntoView({behavior:'smooth',block:'start'});return}}
  if(t.parentElement?.id==='filt'){S.filt=t.dataset.f;[...t.parentElement.children].forEach(b=>b.classList.toggle('on',b===t));renderBoard();setList(true)}
@@ -1214,7 +1214,7 @@ $('rOut').addEventListener('click',async e=>{const b=e.target.closest('button');
  else{try{await navigator.clipboard.writeText(tsvOf(t));toast('Table copied — paste into Excel or Sheets')}catch{toast('Copy was blocked')}}});
 
 /* in-page confirm (window.confirm is blocked) */
-function ask(msg){return new Promise(res=>{const d=document.createElement('dialog');d.innerHTML=`<div class="db"><p style="margin:0;font-weight:700">${esc(msg)}</p><div class="bar"><button class="b red" value="y">Yes</button><button class="b alt" value="n">Cancel</button></div></div>`;document.body.append(d);d.addEventListener('click',e=>{const b=e.target.closest('button');if(b){d.close();d.remove();res(b.value==='y')}});d.addEventListener('cancel',()=>{d.remove();res(false)});d.showModal()})}
+function ask(msg,yes){return new Promise(res=>{const d=document.createElement('dialog');d.innerHTML=`<div class="db"><p style="margin:0;font-weight:700">${esc(msg)}</p><div class="bar"><button class="b red" value="y">${esc(yes||'Yes')}</button><button class="b alt" value="n">Cancel</button></div></div>`;document.body.append(d);d.addEventListener('click',e=>{const b=e.target.closest('button');if(b){d.close();d.remove();res(b.value==='y')}});d.addEventListener('cancel',()=>{d.remove();res(false)});d.showModal()})}
 
 /* Export: all jobs, not only the visible filter */
 addEventListener('claude:export',e=>e.detail.setRows('#jobs',S.jobs.map(j=>({'DO':j.doNo,'Bin':j.binNo,'Size':j.binSize,'Lorry':j.lorryNo||'','Collect lorry':j.collectLorryNo||'','Customer':j.customerName,'Address':j.address,'Delivered':fmtDT(j.deliveredAt),'Delivered by':nm(j.deliveredBy),'Delivery location':j.deliveryLoc?j.deliveryLoc.lat+','+j.deliveryLoc.lng:(j.deliveryLocText||''),'Collect by':fmtD(j.dueAt),'Status':j.status,'Collected':fmtDT(j.collectedAt),'Collected by':nm(j.collectedBy),'Collection location':j.collectLoc?j.collectLoc.lat+','+j.collectLoc.lng:(j.collectLocText||''),'Dumping site':j.siteName||'','Payment':j.payType,'Amount':j.amount??'','Paid':payOf(j).status}))));
