@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1a56db">
-<title>RORO Delivery & Collection</title><meta name="roro-build" content="8981730bce"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="RORO"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script>/* RORO shared backend (Supabase) for the GitHub Pages copy.
+<title>RORO Delivery & Collection</title><meta name="roro-build" content="882d69bda8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="RORO"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script>/* RORO shared backend (Supabase) for the GitHub Pages copy.
    Gives the app the same calls it uses inside Claude (db, user, assets, downloads),
    with username + password log-in and Driver / Admin / Boss levels.
    The database itself enforces the levels (row level security + a guard trigger). */
@@ -560,6 +560,22 @@ table th{border-bottom:1.5px solid var(--line)}
 @media(max-width:720px){.homebtn{min-height:50px;padding:0 20px 0 14px;font-size:17px;gap:10px}.homebtn svg{width:24px;height:24px}}
 @media(min-width:721px){.homebtn{min-height:46px;padding:0 18px 0 12px;font-size:16px}.homebtn svg{width:22px;height:22px}nav a[data-v=board]{--c:#15803d}}
 #home[data-mode=menu] #modeHead{display:none}
+/* 3D dashboard buttons */
+.qb,.statbtn.sb,.so{position:relative;border:0!important;background-image:linear-gradient(180deg,rgba(255,255,255,.28) 0%,rgba(255,255,255,.06) 45%,rgba(0,0,0,.18) 100%)!important;
+ box-shadow:inset 0 2px 0 rgba(255,255,255,.35),inset 0 -5px 0 rgba(0,0,0,.28),0 7px 0 rgba(0,0,0,.38),0 12px 22px rgba(0,0,0,.28)!important;
+ text-shadow:0 2px 2px rgba(0,0,0,.35);transform:translateY(0);transition:transform .08s ease,box-shadow .08s ease,filter .15s;margin-bottom:7px}
+.qb:hover,.statbtn.sb:hover,.so:hover{filter:brightness(1.07);transform:translateY(-1px)}
+.qb:active,.statbtn.sb:active,.so:active{transform:translateY(6px)!important;box-shadow:inset 0 2px 0 rgba(255,255,255,.25),inset 0 -2px 0 rgba(0,0,0,.25),0 1px 0 rgba(0,0,0,.38),0 3px 8px rgba(0,0,0,.25)!important}
+.qb svg,.statbtn.sb svg{background:linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,.12))!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 3px 6px rgba(0,0,0,.25);filter:drop-shadow(0 1px 1px rgba(0,0,0,.3))}
+.statbtn.sb em{box-shadow:0 2px 0 rgba(0,0,0,.3)}
+.so{opacity:.9}.so.on{opacity:1;outline:3px solid #fcd34d;outline-offset:3px}
+.statbtn.sb[aria-expanded="true"]{transform:translateY(4px);box-shadow:inset 0 2px 0 rgba(255,255,255,.3),inset 0 -3px 0 rgba(0,0,0,.28),0 3px 0 rgba(0,0,0,.38),0 6px 12px rgba(0,0,0,.25)!important}
+/* summary number tiles: raised cards */
+.num,.ybig>div{background-image:linear-gradient(180deg,light-dark(#ffffff,#2a2f3a) 0%,light-dark(#eef2f8,#1b1f27) 100%)!important;border:1px solid light-dark(#d5dce8,#353b47)!important;
+ box-shadow:inset 0 1px 0 light-dark(#fff,rgba(255,255,255,.14)),0 6px 0 light-dark(#c3cbd9,#3a404c),0 11px 18px rgba(0,0,0,.3)!important;transition:transform .08s,box-shadow .08s;margin-bottom:6px}
+.num:active{transform:translateY(5px)!important;box-shadow:inset 0 1px 0 light-dark(#fff,rgba(255,255,255,.14)),0 1px 0 light-dark(#c3cbd9,#3a404c),0 3px 8px rgba(0,0,0,.2)!important}
+.num.sel{border-color:#3b82f6!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 6px 0 #1d4ed8,0 11px 18px rgba(29,78,216,.35)!important}
+.quick,.stats2{row-gap:14px}
 /* bottom-bar / side-menu Home: green and bigger */
 @media(max-width:720px){
  nav a[data-v=board]{flex:1.35 1 0;color:#15803d!important;font-weight:900;font-size:12px}
