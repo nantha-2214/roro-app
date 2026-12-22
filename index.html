@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1a56db">
-<title>RORO Delivery & Collection</title><meta name="roro-build" content="27c8ba0530"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="RORO"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script>/* RORO shared backend (Supabase) for the GitHub Pages copy.
+<title>RORO Delivery & Collection</title><meta name="roro-build" content="6e328335e8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="RORO"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script>/* RORO shared backend (Supabase) for the GitHub Pages copy.
    Gives the app the same calls it uses inside Claude (db, user, assets, downloads),
    with username + password log-in and Driver / Admin / Boss levels.
    The database itself enforces the levels (row level security + a guard trigger). */
@@ -952,7 +952,7 @@ const szLabel=v=>String(v??'').trim().toLowerCase().replace(/\s*[x×*]\s*/g,'x')
 const ymd=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const fmtFt=n=>(+n%1?(+n).toFixed(1):String(+n))+' ft';
 function sizeList(){const L=S.sizes.length?S.sizes.map(z=>{const label=z.label?szLabel(z.label):(+z.ft>0?fmtFt(z.ft):'');return {id:z.id,label,ft:szN(label),qty:+z.qty||0}}):DEF_SIZES.map((f,i)=>({id:'def-'+i,label:f,ft:szN(f),qty:0}));return L.filter(z=>z.label&&z.ft>0).sort((a,b)=>a.ft-b.ft||a.label.localeCompare(b.label))}
-async function seedSizes(){if(S.sizes.length)return;for(const [i,f] of DEF_SIZES.entries())await S.db.collection('binsizes').doc('def'+i).set({label:f,ft:szN(f),createdAt:Date.now()})}
+async function seedSizes(){if(S.sizes.length)return;for(const [i,f] of DEF_SIZES.entries())await S.db.collection('binsizes').doc('def'+i).set({label:f,ft:szN(f),createdAt:Date.now()},{merge:true})}
 async function sizeSave(id,v,q){v=szLabel(v);if(!(szN(v)>0))return toast('Enter a size, e.g. 12x6x4');if(sizeList().some(z=>z.id!==id&&z.label===v))return toast(v+' is already in the list');
  try{await seedSizes();const real=id.startsWith('def-')?'def'+id.slice(4):id;await S.db.doc('binsizes/'+real).set({label:v,ft:szN(v),qty:Math.max(0,Math.round(q||0)),updatedAt:Date.now()},{merge:true});toast('Saved '+v)}catch{toast('Only admins and bosses can change bin sizes')}}
 async function sizeAdd(v,q){v=szLabel(v);if(!(szN(v)>0))return toast('Enter a size, e.g. 12x6x4');if(sizeList().some(z=>z.label===v))return toast(v+' is already in the list');
@@ -961,6 +961,19 @@ async function sizeDel(id){try{await seedSizes();const real=id.startsWith('def-'
 const szN=v=>{const m=String(v??'').match(/\d+(\.\d+)?/);return m?+m[0]:null};
 const yardOut=lb=>{const n=szN(lb);return S.jobs.filter(j=>j.status!=='collected'&&szN(j.binSize)===n).length};
 const allSizes=()=>{const L=sizeList().map(z=>z.label);for(const j of S.jobs)if(j.binSize&&!L.includes(j.binSize))L.push(j.binSize);return L};
+
+/* ---------- Roro Bin Stock box in Settings, with Edit / Save ---------- */
+function drawYardSet(){const Y=$('yardSet');if(!Y)return;
+ if(Y.dataset.edit==='1'){if(Y.querySelector('[data-ytot]'))return;
+  const L=sizeList();
+  Y.innerHTML='<h3>Roro Bin Stock · edit</h3><p class="hint">Type the <b>total bins you own</b> for each size. Bins out on delivery are counted automatically.</p><table class="ytab"><thead><tr><th>Size</th><th>Total bins</th><th>Delivered</th><th>At yard</th></tr></thead><tbody>'+L.map(z=>{const o=yardOut(z.label),t=Math.max(z.qty,o);return `<tr><td>${esc(z.label)}</td><td><input type="number" min="0" step="1" inputmode="numeric" value="${t}" data-ytot="${esc(z.id)}" data-yout="${o}" data-ylab="${esc(z.label)}" aria-label="Total bins, ${esc(z.label)}" style="width:84px"></td><td>${o}</td><td data-ybal="${esc(z.id)}" class="ok">${t-o}</td></tr>`}).join('')+'</tbody></table><div class="row" style="margin-top:12px;gap:8px"><button type="button" class="b" data-ysave>Save</button><button type="button" class="b alt" data-ycancel>Cancel</button></div>';
+  return}
+ Y.innerHTML=$('yard').innerHTML+(sizeList().length?'<div class="row" style="margin-top:12px"><button type="button" class="b alt" data-yedit>Edit</button></div>':'')}
+document.addEventListener('input',e=>{const i=e.target.closest?.('[data-ytot]');if(!i)return;const b=document.querySelector(`[data-ybal="${i.dataset.ytot}"]`);if(b){const v=(+i.value||0)-(+i.dataset.yout||0);b.textContent=v;b.className=v<0?'neg':'ok'}});
+async function yardSave(){const ins=[...document.querySelectorAll('[data-ytot]')];
+ for(const i of ins){const v=Math.round(+i.value||0),o=+i.dataset.yout||0;if(v<0)return toast('Total cannot be below 0');if(v<o)return toast(`${i.dataset.ylab}: total cannot be less than ${o} (bins out on delivery)`)}
+ for(const i of ins)await sizeSave(i.dataset.ytot,i.dataset.ylab,Math.round(+i.value||0));
+ delete $('yardSet').dataset.edit;render();toast('Bin stock saved')}
 
 /* ---------- render ---------- */
 function render(){
@@ -982,7 +995,7 @@ function renderBoard(){
   {const g={};oth.forEach(j=>{const n=szN(j.binSize),k=(j.binSize?String(j.binSize):'No size')+' *';g[k]=(g[k]||0)+1});Object.entries(g).forEach(([k,c])=>rows.push([k,c,c,0]))}
   const tot=rows.reduce((a,r)=>a+r[1],0),dl=rows.reduce((a,r)=>a+r[2],0),bal=rows.reduce((a,r)=>a+r[3],0),cl=n=>n<0?' neg':'';
   $('yard').innerHTML=`<h3>Roro Bin Stock</h3><div class="ybig"><div><b>${tot}</b><span>Total bins</span></div><div><b>${dl}</b><span>Delivered (on site)</span></div><div class="bal${cl(bal)}"><b>${bal}</b><span>Balance at yard</span></div></div>`+(tot?`<table class="ytab"><thead><tr><th>Size</th><th>Total</th><th>Delivered</th><th>At yard</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r[0])}</td><td>${r[1]}</td><td>${r[2]}</td><td class="${r[3]<0?'neg':'ok'}">${r[3]}</td></tr>`).join('')}<tr class="ysum"><td>Total</td><td>${tot}</td><td>${dl}</td><td class="${bal<0?'neg':'ok'}">${bal}</td></tr>${other?`<tr><td colspan="4" class="hint" style="text-align:left">* Size not in Settings (${esc([...new Set(oth.map(j=>j.binSize||'no size'))].join(', '))}). Add it in Settings with its count at the yard.</td></tr>`:''}</tbody></table>`:`<p class="hint">Set how many bins you own in <b>Settings → RORO bin sizes</b> to see the balance at the yard.</p>`)}
-  if($('yardSet'))$('yardSet').innerHTML=$('yard').innerHTML;
+  drawYardSet();
  const N=[['On site',open.length,'','site'],['Due in 2 days',st.filter(s=>s.k==='soon').length,'amb','soon'],['Overdue',st.filter(s=>s.k==='late').length,'red','late'],['Delivered today',delToday,'','deltoday'],['Collected today',colToday,'','coltoday'],['Unpaid jobs',unpaid,unpaid?'red':'','unpaid']];
  {const late=st.filter(s=>s.k==='late').length,today=st.filter(s=>s.k==='soon'&&s.left===0).length,a=$('dueAlert');a.hidden=!(late||today);
   $('dueTxt').textContent=(late?late+' bin'+(late>1?'s':'')+' overdue for collection':'')+(late&&today?' · ':'')+(today?today+' due today':'');$('waOpen').hidden=!phoneOK()}
@@ -1218,6 +1231,9 @@ document.addEventListener('click',async e=>{
  if(t.dataset.col){$('dlgJob').open&&$('dlgJob').close();openCollect(t.dataset.col)}
  if(t.dataset.job)openJob(t.dataset.job);
  if(t.dataset.cust)openCust(t.dataset.cust);
+ if(t.dataset.yedit!=null){$('yardSet').dataset.edit='1';$('yardSet').innerHTML='';drawYardSet()}
+ if(t.dataset.ycancel!=null){delete $('yardSet').dataset.edit;render()}
+ if(t.dataset.ysave!=null)yardSave();
  if(t.dataset.zdel){if(await ask('Remove this bin size from the list? Jobs already logged keep their size.','Yes, remove'))sizeDel(t.dataset.zdel)}
  if(t.dataset.zsave){const v=document.querySelector(`[data-zin="${t.dataset.zsave}"]`).value,y=+document.querySelector(`[data-zqty="${t.dataset.zsave}"]`).value;sizeSave(t.dataset.zsave,v,y+yardOut(v))}
  if(t.dataset.ldel){if(await ask('Remove this lorry from the list? Jobs already logged keep their lorry number.','Yes, remove'))S.db.doc('lorries/'+t.dataset.ldel).delete().catch(()=>toast('Only admins and bosses can change lorries'))}
