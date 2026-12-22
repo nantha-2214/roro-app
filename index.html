@@ -273,7 +273,7 @@ body{padding-bottom:env(safe-area-inset-bottom)}
 .setstack{max-width:760px;display:flex;flex-direction:column;gap:36px}.setstack>div{width:100%}.ztab{width:100%;border-collapse:collapse}.ztab th{font-size:12px;color:var(--mut);text-transform:uppercase;text-align:left;padding:6px 4px}.ztab td{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:middle}.ztab input{width:84px}.ztab td.za{white-space:nowrap;text-align:right}.ztab td.za .b{margin-left:4px}@media(max-width:560px){.ztab input{width:70px}.ztab input[data-zin]{width:96px!important}.ztab td.za .b{display:block;width:100%;margin:3px 0}}
 .c-indigo{background:#3730a3}
 #quickA .qb{grid-column:1/-1}
-@media(min-width:721px){.view>.homebtn,#modeHead .homebtn,#nav a[data-v=board]{display:none!important}}.c-rose{background:#be123c}
+.c-rose{background:#be123c}
 @media(min-width:1000px){
  .home{display:flex;flex-direction:column;gap:18px}
  #home[data-mode=menu] .hside{max-width:900px}
@@ -546,6 +546,12 @@ table th{border-bottom:1.5px solid var(--line)}
  nav a.on svg{background:color-mix(in srgb,#1d4ed8 16%,transparent)!important}
 }
 .tl div::before{border-radius:50%}
+/* Home button: green, shown on phone and laptop */
+.homebtn{background:linear-gradient(180deg,#16a34a,#15803d)!important;box-shadow:0 4px 14px rgba(21,128,61,.35)!important;color:#fff!important}
+.homebtn:hover{filter:brightness(1.08)}
+@media(max-width:720px){.homebtn{min-height:50px;padding:0 20px 0 14px;font-size:17px;gap:10px}.homebtn svg{width:24px;height:24px}}
+@media(min-width:721px){.homebtn{min-height:46px;padding:0 18px 0 12px;font-size:16px}.homebtn svg{width:22px;height:22px}nav a[data-v=board]{--c:#15803d}}
+#home[data-mode=menu] #modeHead{display:none}
 #pNums .num b{font-size:clamp(20px,2vw,30px)!important;overflow-wrap:anywhere}@media(max-width:720px){#pNums{grid-template-columns:1fr 1fr!important}#pNums .num b{font-size:22px!important;white-space:nowrap;overflow-wrap:normal}}
 .setstack{gap:18px}.setstack>div{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:var(--sh)}@media(max-width:720px){.setstack>div{padding:14px}}
 </style>
@@ -1194,7 +1200,7 @@ document.addEventListener('click',async e=>{
 document.addEventListener('change',e=>{const r=e.target.dataset?.role;if(r)S.db.doc('staff/'+r).update({role:e.target.value}).catch(()=>toast('Only Editors can assign roles'))});
 const mob=()=>matchMedia('(max-width:999px)').matches;
 const wide=()=>matchMedia('(min-width:721px)').matches;
-function setMode(m){if(!m&&wide())m='summary';const menu=!m;$('home').dataset.mode=m||'menu';$('quick').hidden=!menu;$('quickA').hidden=!menu;document.querySelector('#v-board .stats2').hidden=!menu;
+function setMode(m){const menu=!m;$('home').dataset.mode=m||'menu';$('quick').hidden=!menu;$('quickA').hidden=!menu;document.querySelector('#v-board .stats2').hidden=!menu;
  $('modeHead').hidden=menu;$('modeTitle').textContent=m==='summary'?'RORO Summary':m==='status'?'RORO Collection':'';
  $('nums').hidden=m!=='summary';$('yard').hidden=m!=='summary';$('filt').hidden=m!=='status';$('detBody').hidden=m!=='status';$('detHint').hidden=true;
  $('statBtn').setAttribute('aria-expanded',m==='summary');$('filtBtn').setAttribute('aria-expanded',m==='status');
@@ -1206,7 +1212,7 @@ $('statBtn').addEventListener('click',()=>setMode('summary'));
 document.addEventListener('click',e=>{const a=e.target.closest('a[href="#board"]');if(!a)return;const m=a.dataset.mode||null;if(S.view==='board')setMode(m);else S.pendMode=m});
 {const hh=()=>{const h=document.querySelector('body>header');document.documentElement.style.setProperty('--hh',(getComputedStyle(h).position==='sticky'?h.offsetHeight:0)+'px')};hh();addEventListener('resize',hh)}
 setMode(null);
-addEventListener('resize',()=>{if(S.view==='board'&&$('home').dataset.mode==='menu'&&wide())setMode('summary')});
+
 $('q').addEventListener('input',renderBoard);$('kq').addEventListener('input',renderCollect);$('cq').addEventListener('input',renderCusts);
 
 /* ---------- WhatsApp reminders ---------- */
