@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1a56db">
-<title>RORO Delivery & Collection</title><meta name="roro-build" content="9e496f5881"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="RORO"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script>/* RORO shared backend (Supabase) for the GitHub Pages copy.
+<title>RORO Delivery & Collection</title><meta name="roro-build" content="d2ea53cd95"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="RORO"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script>/* RORO shared backend (Supabase) for the GitHub Pages copy.
    Gives the app the same calls it uses inside Claude (db, user, assets, downloads),
    with username + password log-in and Driver / Admin / Boss levels.
    The database itself enforces the levels (row level security + a guard trigger). */
@@ -561,6 +561,8 @@ table th{border-bottom:1.5px solid var(--line)}
 @media(min-width:721px){.homebtn{min-height:46px;padding:0 18px 0 12px;font-size:16px}.homebtn svg{width:22px;height:22px}nav a[data-v=board]{--c:#15803d}}
 #home[data-mode=menu] #modeHead{display:none}
 /* Location map */
+.navrow{display:flex;gap:10px;flex-wrap:wrap;position:sticky;top:calc(var(--hh,0px) + 10px);z-index:5;margin:0 0 14px;width:max-content}.navrow .homebtn{margin:0;box-shadow:0 4px 14px rgba(0,0,0,.55)!important}
+.homebtn.backbtn{background:linear-gradient(180deg,#2563eb,#1d4ed8)!important;box-shadow:0 4px 14px rgba(29,78,216,.4)!important}
 #mapBox{height:62vh;min-height:340px;border-radius:16px;border:1px solid var(--line);overflow:hidden;background:#e5e7eb;z-index:0}
 .mkey{display:flex;flex-wrap:wrap;gap:14px;margin:4px 0 10px;font-size:13px;font-weight:600}.mkey i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
 .mrow{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;border-bottom:1px solid var(--line);padding:10px 0}.mrow .m{font-size:13px;color:var(--mut,#94a3b8)}
@@ -747,7 +749,7 @@ html body>header,html body header{border-top:8px solid #facc15!important}
 
  <!-- LOCATION MAP (admin & boss) -->
  <section class="view" id="v-map" hidden>
-  <a href="#board" class="homebtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 3l9 8M5 9.5V21h5v-6h4v6h5V9.5"/></svg>Home</a>
+  <div class="navrow"><a href="#board" class="homebtn backbtn" id="mBack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7M8 12h12"/></svg>Return</a><a href="#board" class="homebtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 3l9 8M5 9.5V21h5v-6h4v6h5V9.5"/></svg>Home</a></div>
   <h2 style="margin:6px 0 10px">Delivery &amp; collection map</h2>
   <div class="bar"><div class="seg" id="mFilt"><button data-f="site" class="on">On site</button><button data-f="done">Collected</button><button data-f="all">All</button></div></div>
   <div class="bar"><div class="seg" id="mPer"><button data-p="7">7 days</button><button data-p="30" class="on">30 days</button><button data-p="90">90 days</button><button data-p="0">All time</button></div></div>
@@ -963,7 +965,7 @@ const VIEWS=['board','deliver','collect','payments','reports','customers','setti
 function route(){
  let v=(location.hash||'#board').slice(1);if(v==='collect'){S.pendMode='status';v='board';history.replaceState(null,'','#board')}if(!VIEWS.includes(v))v='board';
  if((v==='payments'||v==='settings'||v==='reports'||v==='customers'||v==='map')&&!isAdmin())v='board';
- if(v==='map'&&S.lastView!=='map')MAPV.fitKey='';S.view=v;for(const x of VIEWS)$('v-'+x).hidden=x!==v;if(v==='board'&&S.lastView!=='board'){setMode(S.pendMode||null)}S.pendMode=null;S.lastView=v;
+ if(v==='map'&&S.lastView!=='map'){MAPV.fitKey='';MAPV.from=S.lastView||'board'}S.view=v;for(const x of VIEWS)$('v-'+x).hidden=x!==v;if(v==='board'&&S.lastView!=='board'){setMode(S.pendMode||null)}S.pendMode=null;S.lastView=v;
  {const hm=$('home').dataset.mode;document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',v==='board'&&hm!=='menu'?a.dataset.mode===hm:a.dataset.v===v))}
  render();
 }
@@ -1060,7 +1062,8 @@ function drawMapLayer(list){
   if(d&&c){const far=dist(d,c)>300;L.polyline([[d.lat,d.lng],[c.lat,c.lng]],{color:far?'#ef4444':'#64748b',weight:far?4:2,dashArray:far?null:'5 6'}).addTo(MAPV.layer)}}
  const key=MAPV.f+MAPV.p+':'+list.length;
  if(key!==MAPV.fitKey){MAPV.fitKey=key;const fit=()=>{MAPV.map.invalidateSize();const b=MAPV.layer.getBounds();if(b.isValid())MAPV.map.fitBounds(b.pad(.2),{maxZoom:16})};fit();setTimeout(fit,120)}}
-document.addEventListener('click',e=>{const t=e.target.closest('#mFilt [data-f],#mPer [data-p],[data-mjob],[data-mfly]');if(!t)return;
+document.addEventListener('click',e=>{if(e.target.closest('#mBack')){e.preventDefault();e.stopImmediatePropagation();const f=MAPV.from;if(f&&f!=='map'&&history.length>1)history.back();else location.hash='#board';return}
+ const t=e.target.closest('#mFilt [data-f],#mPer [data-p],[data-mjob],[data-mfly]');if(!t)return;
  if(t.dataset.f){MAPV.f=t.dataset.f;[...$('mFilt').children].forEach(b=>b.classList.toggle('on',b===t));renderMap()}
  else if(t.dataset.p!=null){MAPV.p=+t.dataset.p;[...$('mPer').children].forEach(b=>b.classList.toggle('on',b===t));renderMap()}
  else if(t.dataset.mjob){e.preventDefault();openJob(t.dataset.mjob)}
