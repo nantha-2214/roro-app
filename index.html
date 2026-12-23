@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1a56db">
-<title>RORO Delivery & Collection</title><meta name="roro-build" content="ac65705dd5"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="RORO"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script>/* RORO shared backend (Supabase) for the GitHub Pages copy.
+<title>RORO Delivery & Collection</title><meta name="roro-build" content="3bbc43b1ce"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="RORO"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script>/* RORO shared backend (Supabase) for the GitHub Pages copy.
    Gives the app the same calls it uses inside Claude (db, user, assets, downloads),
    with username + password log-in and Driver / Admin / Boss levels.
    The database itself enforces the levels (row level security + a guard trigger). */
@@ -966,7 +966,7 @@ const VIEWS=['board','deliver','collect','payments','reports','customers','setti
 function route(){
  let v=(location.hash||'#board').slice(1);if(v==='collect'){S.pendMode='status';v='board';history.replaceState(null,'','#board')}if(!VIEWS.includes(v))v='board';
  if((v==='payments'||v==='settings'||v==='reports'||v==='customers'||v==='map')&&!isAdmin())v='board';
- if(v==='map'&&S.lastView!=='map'){MAPV.fitKey='';MAPV.from=S.lastView||'board'}S.view=v;for(const x of VIEWS)$('v-'+x).hidden=x!==v;if(v==='board'&&S.lastView!=='board'){setMode(S.pendMode||null)}S.pendMode=null;S.lastView=v;
+ if(v==='map'&&S.lastView!=='map'){MAPV.fitKey='';MAPV.from=S.lastView||'board';MAPV.fromMode=S.lastView==='board'?$('home').dataset.mode:null}S.view=v;for(const x of VIEWS)$('v-'+x).hidden=x!==v;if(v==='board'&&S.lastView!=='board'){setMode(S.pendMode||null)}S.pendMode=null;S.lastView=v;
  {const hm=$('home').dataset.mode;document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',v==='board'&&hm!=='menu'?a.dataset.mode===hm:a.dataset.v===v))}
  render();
 }
@@ -1034,7 +1034,7 @@ function fillAmounts(){const sel=$('dAmtSel');if(!sel)return;const cur=sel.value
  if(sel.value==='other'){$('dAmt').hidden=false;$('dAmt').value=typed}else $('dAmt').hidden=true}
 document.addEventListener('submit',e=>{if(e.target.id==='fRate'){e.preventDefault();rateAdd(+$('rAmt').value)}});
 /* ---------- Location map (admin & boss): deliveries and collections ---------- */
-const MAPV={f:'site',p:30,drv:'',map:null,layer:null,fitKey:''};
+const MAPV={f:'site',p:30,drv:'',map:null,layer:null,fitKey:'',focus:null};
 function loadLeaflet(){if(window.L)return Promise.resolve();if(MAPV.loading)return MAPV.loading;
  MAPV.loading=new Promise((ok,bad)=>{const c=document.createElement('link');c.rel='stylesheet';c.href='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css';document.head.appendChild(c);
   const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js';sc.onload=ok;sc.onerror=()=>{MAPV.loading=null;bad()};document.head.appendChild(sc)});return MAPV.loading}
@@ -1063,15 +1063,21 @@ function drawMapLayer(list){
  if(!MAPV.map){$('mapBox').innerHTML='';MAPV.map=L.map('mapBox',{zoomControl:true}).setView([3.14,101.6],10);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(MAPV.map)}
  MAPV.map.invalidateSize();
- if(MAPV.layer)MAPV.layer.remove();MAPV.layer=L.featureGroup().addTo(MAPV.map);MAPV.marks={};
+ if(MAPV.layer)MAPV.layer.remove();MAPV.layer=L.featureGroup().addTo(MAPV.map);MAPV.marks={};MAPV.cmarks={};
  for(const j of list){const d=mD(j),c=mC(j);
   const head=`<b>${esc(j.customerName||'')}</b><br>Bin ${esc(j.binNo)} · DO ${esc(j.doNo)}<br>`;
-  if(d){const m=L.circleMarker([d.lat,d.lng],{radius:9,color:'#1e3a8a',weight:2,fillColor:'#2563eb',fillOpacity:.9}).bindPopup(head+`Delivered ${fmtDT(j.deliveredAt)}<br>by ${esc(nm(j.deliveredBy))}${d.acc?' · ±'+d.acc+' m':''}<br><a href="${esc(mapUrl(d.lat,d.lng))}" target="_blank" rel="noopener">Google Maps</a> · <a href="#" data-mjob="${esc(j.id)}">Details</a>`);m.addTo(MAPV.layer);MAPV.marks[j.id]=m}
-  if(c){const m=L.circleMarker([c.lat,c.lng],{radius:8,color:'#14532d',weight:2,fillColor:'#16a34a',fillOpacity:.9}).bindPopup(head+`Collected ${fmtDT(j.collectedAt)}<br>by ${esc(nm(j.collectedBy))}${c.acc?' · ±'+c.acc+' m':''}<br><a href="${esc(mapUrl(c.lat,c.lng))}" target="_blank" rel="noopener">Google Maps</a> · <a href="#" data-mjob="${esc(j.id)}">Details</a>`);m.addTo(MAPV.layer);if(!MAPV.marks[j.id])MAPV.marks[j.id]=m}
+  if(d){const m=L.circleMarker([d.lat,d.lng],{radius:9,color:'#1e3a8a',weight:2,fillColor:'#2563eb',fillOpacity:.9}).bindPopup(head+`Delivered ${fmtDT(j.deliveredAt)}<br>by ${esc(nm(j.deliveredBy))}${d.acc?' · ±'+d.acc+' m':''}<br><a href="${esc(mapUrl(d.lat,d.lng))}" target="_blank" rel="noopener">Directions (Google Maps) ↗</a><br><a href="#" data-mjob="${esc(j.id)}">Details</a>`);m.addTo(MAPV.layer);MAPV.marks[j.id]=m}
+  if(c){const m=L.circleMarker([c.lat,c.lng],{radius:8,color:'#14532d',weight:2,fillColor:'#16a34a',fillOpacity:.9}).bindPopup(head+`Collected ${fmtDT(j.collectedAt)}<br>by ${esc(nm(j.collectedBy))}${c.acc?' · ±'+c.acc+' m':''}<br><a href="${esc(mapUrl(c.lat,c.lng))}" target="_blank" rel="noopener">Directions (Google Maps) ↗</a><br><a href="#" data-mjob="${esc(j.id)}">Details</a>`);m.addTo(MAPV.layer);MAPV.cmarks[j.id]=m;if(!MAPV.marks[j.id])MAPV.marks[j.id]=m}
   if(d&&c){const far=dist(d,c)>300;L.polyline([[d.lat,d.lng],[c.lat,c.lng]],{color:far?'#ef4444':'#64748b',weight:far?4:2,dashArray:far?null:'5 6'}).addTo(MAPV.layer)}}
+ if(MAPV.focus){const fo=MAPV.focus;MAPV.focus=null;MAPV.fitKey=MAPV.f+MAPV.p+MAPV.drv+':'+list.length;const m=(fo.w==='c'?MAPV.cmarks:MAPV.marks)?.[fo.id]||MAPV.marks?.[fo.id];
+  const go=()=>{MAPV.map.invalidateSize();if(m){MAPV.map.setView(m.getLatLng(),17);m.openPopup()}};go();setTimeout(go,150);return}
  const key=MAPV.f+MAPV.p+MAPV.drv+':'+list.length;
  if(key!==MAPV.fitKey){MAPV.fitKey=key;const fit=()=>{MAPV.map.invalidateSize();const b=MAPV.layer.getBounds();if(b.isValid())MAPV.map.fitBounds(b.pad(.2),{maxZoom:16})};fit();setTimeout(fit,120)}}
-document.addEventListener('click',e=>{if(e.target.closest('#mBack')){e.preventDefault();e.stopImmediatePropagation();const f=MAPV.from;if(f&&f!=='map'&&history.length>1)history.back();else location.hash='#board';return}
+document.addEventListener('click',e=>{const a=e.target.closest('a[data-mapjob]');if(!a||!isAdmin())return;e.preventDefault();
+ MAPV.focus={id:a.dataset.mapjob,w:a.dataset.which||'d'};MAPV.f='all';MAPV.p=0;MAPV.drv='';
+ [...$('mFilt').children].forEach(b=>b.classList.toggle('on',b.dataset.f==='all'));[...$('mPer').children].forEach(b=>b.classList.toggle('on',b.dataset.p==='0'));
+ if($('dlgJob').open)$('dlgJob').close();if(S.view==='map')renderMap();else location.hash='#map';window.scrollTo(0,0)},true);
+document.addEventListener('click',e=>{if(e.target.closest('#mBack')){e.preventDefault();e.stopImmediatePropagation();const f=MAPV.from;if(f==='board'&&MAPV.fromMode&&MAPV.fromMode!=='menu')S.pendMode=MAPV.fromMode;if(f&&f!=='map'&&history.length>1)history.back();else location.hash='#board';return}
  const t=e.target.closest('#mFilt [data-f],#mPer [data-p],[data-mjob],[data-mfly]');if(!t)return;
  if(t.dataset.f){MAPV.f=t.dataset.f;[...$('mFilt').children].forEach(b=>b.classList.toggle('on',b===t));renderMap()}
  else if(t.dataset.p!=null){MAPV.p=+t.dataset.p;[...$('mPer').children].forEach(b=>b.classList.toggle('on',b===t));renderMap()}
@@ -1130,7 +1136,7 @@ function renderBoard(){
   <div class="m"><span class="tag ${p.status==='paid'?'paid':'unpaid'}">${p.status==='paid'?'PAID':'UNPAID'}</span><span class="tag cod">${esc(j.payType||'COD')}</span>DO ${esc(j.doNo)} · Bin ${esc(j.binNo)} · ${esc(j.binSize)}${j.lorryNo?' · Lorry '+esc(j.lorryNo):''}</div>
   <div class="m">${j.remindedAt&&j.status!=='collected'?'<b style="color:var(--red)">Reminded '+fmtDT(j.remindedAt)+'</b> · ':''}Delivered by ${esc(nm(j.deliveredBy))}${j.status==='collected'?' · Collected by '+esc(nm(j.collectedBy))+' → '+esc(j.siteName||''):''}${j.address?' · '+esc(j.address):''}</div></div>
   <div class="dt r ${s.cls}"><small>${done?'Collected':'To collect'}</small><b>${fmtD(done?j.collectedAt:due)}</b>${note?`<em>${note}</em>`:''}</div>
-  <div class="acts">${j.status!=='collected'&&j.deliveryLoc?.lat!=null?`<a class="b alt sm" href="${esc(mapUrl(j.deliveryLoc.lat,j.deliveryLoc.lng))}" target="_blank" rel="noopener">Map</a>`:''}${j.status!=='collected'&&s.k==='late'&&phoneOK()?`<button class="b alt sm" data-wa="${esc(j.id)}">WhatsApp</button>`:''}${j.status!=='collected'?`<button class="b red sm" data-col="${esc(j.id)}">Collect</button>`:''}<button class="b alt sm" data-job="${esc(j.id)}">Details</button></div></div>`}).join('');
+  <div class="acts">${j.status!=='collected'&&j.deliveryLoc?.lat!=null?`<a class="b alt sm" href="${esc(mapUrl(j.deliveryLoc.lat,j.deliveryLoc.lng))}" target="_blank" rel="noopener" data-mapjob="${esc(j.id)}" data-which="d">Map</a>`:''}${j.status!=='collected'&&s.k==='late'&&phoneOK()?`<button class="b alt sm" data-wa="${esc(j.id)}">WhatsApp</button>`:''}${j.status!=='collected'?`<button class="b red sm" data-col="${esc(j.id)}">Collect</button>`:''}<button class="b alt sm" data-job="${esc(j.id)}">Details</button></div></div>`}).join('');
  loadNames(S.jobs.flatMap(j=>[j.deliveredBy,j.collectedBy]));
 }
 function renderCollect(){
@@ -1145,7 +1151,7 @@ function renderCollect(){
   <div><div class="t"><span class="no">No. ${ix+1}</span> Bin ${esc(j.binNo)} · ${esc(j.binSize)}${j.lorryNo?' · Lorry '+esc(j.lorryNo):''}</div>
   <div class="m"><b>${esc(j.customerName||'Unknown customer')}</b> · DO ${esc(j.doNo)}</div>
   <div class="m">${esc(j.address||j.deliveryLocText||'No address')} · Delivered ${fmtD(j.deliveredAt)} · collect by ${fmtD(j.dueAt)}</div></div>
-  <div class="acts">${l?.lat!=null?`<a class="b alt sm" href="${esc(mapUrl(l.lat,l.lng))}" target="_blank" rel="noopener">Map</a>`:''}<button class="b red sm" data-col="${esc(j.id)}">Collect</button></div></div>`}).join('');
+  <div class="acts">${l?.lat!=null?`<a class="b alt sm" href="${esc(mapUrl(l.lat,l.lng))}" target="_blank" rel="noopener" data-mapjob="${esc(j.id)}" data-which="d">Map</a>`:''}<button class="b red sm" data-col="${esc(j.id)}">Collect</button></div></div>`}).join('');
 }
 function renderPays(){
  const all=S.jobs,un=all.filter(j=>payOf(j).status!=='paid');
@@ -1273,7 +1279,7 @@ $('fCol').addEventListener('submit',async e=>{
 
 /* ---------- job detail ---------- */
 let openJobId=null;
-function locLine(l,t){if(!l&&t)return esc(t)+' <span class="hint">(typed by driver)</span>';return l?(t?esc(t)+'<br>':'')+`<a href="${mapUrl(l.lat,l.lng)}" target="_blank" rel="noopener">${l.lat.toFixed(5)}, ${l.lng.toFixed(5)}</a> <span class="hint">(${esc({gps:'live GPS',pin:'pasted pin',photo:'photo GPS',auto:'auto GPS'}[l.src]||'')}${l.acc?' ±'+l.acc+' m':''})</span>`:'<span style="color:var(--red)">Not captured</span>'}
+function locLine(l,t,id,w){if(!l&&t)return esc(t)+' <span class="hint">(typed by driver)</span>';return l?(t?esc(t)+'<br>':'')+`<a href="${mapUrl(l.lat,l.lng)}" target="_blank" rel="noopener"${id?` data-mapjob="${esc(id)}" data-which="${w}"`:''}>${l.lat.toFixed(5)}, ${l.lng.toFixed(5)}</a> <span class="hint">(${esc({gps:'live GPS',pin:'pasted pin',photo:'photo GPS',auto:'auto GPS'}[l.src]||'')}${l.acc?' ±'+l.acc+' m':''})</span>`:'<span style="color:var(--red)">Not captured</span>'}
 function imgs(arr,one,alt){const ids=(arr&&arr.length?arr:one?[one]:[]);return ids.length?'<div class="shots">'+ids.map((id,i)=>`<a data-pid="${esc(id)}" href="${self.__roroBlob(id)}" target="_blank" rel="noopener"><img class="thumb" style="margin:0" data-pid="${esc(id)}" src="${self.__roroBlob(id)}" alt="${alt} ${i+1}"></a>`).join('')+'</div>':'<span class="hint">No photo</span>'}
 function img(id,alt){return id?`<a data-pid="${esc(id)}" href="${self.__roroBlob(id)}" target="_blank" rel="noopener"><img class="thumb" data-pid="${esc(id)}" src="${self.__roroBlob(id)}" alt="${alt}"></a>`:'<span class="hint">No photo</span>'}
 function openJob(id){openJobId=id;drawJob();$('dlgJob').showModal()}
@@ -1284,7 +1290,7 @@ function drawJob(){
  $('jBody').innerHTML=`
  <div class="tl"><div class="on"><b>Delivered</b> ${fmtDT(j.deliveredAt)} · ${esc(nm(j.deliveredBy))}</div><div class="${j.status==='collected'?'on':''}"><b>${j.status==='collected'?'Collected':'Collect by'}</b> ${j.status==='collected'?fmtDT(j.collectedAt)+' · '+esc(nm(j.collectedBy))+' → '+esc(j.siteName):fmtD(j.dueAt)+' <span class="day '+s.cls+'" style="font-size:15px;display:inline">'+esc(s.small)+'</span>'}</div><div class="${p.status==='paid'?'on':''}"><b>${p.status==='paid'?'Paid':'Payment'}</b> ${p.status==='paid'?fmtD(p.paidAt)+' · '+esc(p.method||'')+' · confirmed by '+esc(nm(p.confirmedBy)):'Not confirmed yet'}</div></div>
  <dl><dt>Customer</dt><dd>${esc(j.customerName)}${phoneOf(j.customerId)?' · '+esc(phoneOf(j.customerId)):''}</dd><dt>Address</dt><dd>${esc(j.address)||'–'}</dd><dt>Bin</dt><dd>${esc(j.binNo)} · ${esc(j.binSize)}</dd><dt>Lorry</dt><dd>${esc(j.lorryNo)||'–'}${j.collectLorryNo&&j.collectLorryNo!==j.lorryNo?' (collected by '+esc(j.collectLorryNo)+')':''}</dd><dt>Collect by</dt><dd>${fmtD(j.dueAt||j.deliveredAt+7*DAY)} <span class="hint">(${Math.round(((j.dueAt||j.deliveredAt+7*DAY)-startOfDay(j.deliveredAt))/DAY)}-day hire)</span>${j.dueOrigAt&&j.dueOrigAt!==j.dueAt?`<br><span class="hint">Changed from ${fmtD(j.dueOrigAt)}${j.dueNote?' · '+esc(j.dueNote):''}${j.dueChangedBy?' · by '+esc(nm(j.dueChangedBy)):''}</span>`:''}</dd>${j.status==='collected'?`<dt>Days on site</dt><dd>${Math.max(1,Math.round((startOfDay(j.collectedAt)-startOfDay(j.deliveredAt))/DAY))} day(s)${j.collectedAt<startOfDay(j.dueAt||j.deliveredAt+7*DAY)?' · collected early':j.collectedAt>=startOfDay(j.dueAt||j.deliveredAt+7*DAY)+DAY?' · collected late':' · on the due day'}</dd>`:''}${j.swapOfBinNo?`<dt>Exchange</dt><dd>Swapped with filled bin ${esc(j.swapOfBinNo)} (DO ${esc(j.swapOfDoNo||'')}) — collected to landfill on delivery</dd>`:''}<dt>Signed by</dt><dd>${esc(j.signedBy)||'–'}</dd><dt>Payment</dt><dd>${esc(j.payType)} · ${rm(j.amount??p.amount)}${j.payType==='Terms'?' · due '+fmtD(termsDue(j)):''}${p.status==='paid'&&p.amount!=null?' · received '+rm(p.amount):''}</dd>
- <dt>Delivery location</dt><dd>${locLine(j.deliveryLoc,j.deliveryLocText)}</dd><dt>Collection location</dt><dd>${j.status==='collected'?(j.collectLocText?esc(j.collectLocText)+(j.collectLoc?'<br>':''):'')+(j.collectLoc?locLine(j.collectLoc,''):j.collectLocText?'':'<span class="hint">Not captured</span>')+(gap?(gapM>300?`<br><b style="color:#ef4444">⚠ Collected ${gap} from the delivery spot</b>`:` <span class="hint">· ${gap} from delivery point</span>`):''):'–'}</dd><dt>Notes</dt><dd>${esc([j.notes,j.collectNotes].filter(Boolean).join(' / '))||'–'}</dd></dl>
+ <dt>Delivery location</dt><dd>${locLine(j.deliveryLoc,j.deliveryLocText,j.id,'d')}</dd><dt>Collection location</dt><dd>${j.status==='collected'?(j.collectLocText?esc(j.collectLocText)+(j.collectLoc?'<br>':''):'')+(j.collectLoc?locLine(j.collectLoc,'',j.id,'c'):j.collectLocText?'':'<span class="hint">Not captured</span>')+(gap?(gapM>300?`<br><b style="color:#ef4444">⚠ Collected ${gap} from the delivery spot</b>`:` <span class="hint">· ${gap} from delivery point</span>`):''):'–'}</dd><dt>Notes</dt><dd>${esc([j.notes,j.collectNotes].filter(Boolean).join(' / '))||'–'}</dd></dl>
  <div class="grid"><div><label>Signed DO</label>${imgs(j.doPhotoIds,j.doPhotoId,'Signed DO')}</div><div><label>At collection</label>${imgs(j.collectPhotoIds,j.collectPhotoId,'Collection photo')}</div></div>
  ${isAdmin()&&j.status!=='collected'?`<form id="fDue" class="loc"><h3>Change collect-by date</h3><p class="hint" style="margin-top:0">If the customer asks for collection earlier (or later), set the new date. Overdue alerts, WhatsApp reminders and reports follow the new date.</p><div class="grid">
   <div><label for="jDue">New collect-by date</label><input id="jDue" type="date" required></div>
