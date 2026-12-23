@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1a56db">
-<title>RORO Delivery & Collection</title><meta name="roro-build" content="d2ea53cd95"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="RORO"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script>/* RORO shared backend (Supabase) for the GitHub Pages copy.
+<title>RORO Delivery & Collection</title><meta name="roro-build" content="ac65705dd5"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="RORO"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script>/* RORO shared backend (Supabase) for the GitHub Pages copy.
    Gives the app the same calls it uses inside Claude (db, user, assets, downloads),
    with username + password log-in and Driver / Admin / Boss levels.
    The database itself enforces the levels (row level security + a guard trigger). */
@@ -753,6 +753,7 @@ html body>header,html body header{border-top:8px solid #facc15!important}
   <h2 style="margin:6px 0 10px">Delivery &amp; collection map</h2>
   <div class="bar"><div class="seg" id="mFilt"><button data-f="site" class="on">On site</button><button data-f="done">Collected</button><button data-f="all">All</button></div></div>
   <div class="bar"><div class="seg" id="mPer"><button data-p="7">7 days</button><button data-p="30" class="on">30 days</button><button data-p="90">90 days</button><button data-p="0">All time</button></div></div>
+  <div class="bar"><label for="mDrv" style="margin:0;font-weight:700">Driver</label><select id="mDrv" style="max-width:260px"><option value="">All drivers</option></select></div>
   <div class="mkey"><span><i style="background:#2563eb"></i>Delivery</span><span><i style="background:#16a34a"></i>Collection</span><span><i style="background:#ef4444;border-radius:2px;height:4px"></i>Collected over 300 m away</span></div>
   <div id="mapBox"></div>
   <p class="hint" id="mNote" style="margin:8px 0 12px"></p>
@@ -1033,21 +1034,29 @@ function fillAmounts(){const sel=$('dAmtSel');if(!sel)return;const cur=sel.value
  if(sel.value==='other'){$('dAmt').hidden=false;$('dAmt').value=typed}else $('dAmt').hidden=true}
 document.addEventListener('submit',e=>{if(e.target.id==='fRate'){e.preventDefault();rateAdd(+$('rAmt').value)}});
 /* ---------- Location map (admin & boss): deliveries and collections ---------- */
-const MAPV={f:'site',p:30,map:null,layer:null,fitKey:''};
+const MAPV={f:'site',p:30,drv:'',map:null,layer:null,fitKey:''};
 function loadLeaflet(){if(window.L)return Promise.resolve();if(MAPV.loading)return MAPV.loading;
  MAPV.loading=new Promise((ok,bad)=>{const c=document.createElement('link');c.rel='stylesheet';c.href='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css';document.head.appendChild(c);
   const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js';sc.onload=ok;sc.onerror=()=>{MAPV.loading=null;bad()};document.head.appendChild(sc)});return MAPV.loading}
 function mapJobs(){const now=Date.now(),from=MAPV.p?now-MAPV.p*DAY:0;
- return S.jobs.filter(j=>(MAPV.f==='site'?j.status!=='collected':MAPV.f==='done'?j.status==='collected':true)&&(j.deliveredAt||0)>=from).sort((a,b)=>(b.deliveredAt||0)-(a.deliveredAt||0))}
+ const d=MAPV.drv;return S.jobs.filter(j=>(MAPV.f==='site'?j.status!=='collected':MAPV.f==='done'?j.status==='collected':true)&&(j.deliveredAt||0)>=from&&(!d||j.deliveredBy===d||(j.status==='collected'&&j.collectedBy===d))).sort((a,b)=>(b.deliveredAt||0)-(a.deliveredAt||0))}
 function okLoc(l){return l&&typeof l.lat==='number'&&typeof l.lng==='number'}
+const mD=j=>okLoc(j.deliveryLoc)&&(!MAPV.drv||j.deliveredBy===MAPV.drv)?j.deliveryLoc:null;
+const mC=j=>j.status==='collected'&&okLoc(j.collectLoc)&&(!MAPV.drv||j.collectedBy===MAPV.drv)?j.collectLoc:null;
+function fillMapDrivers(){const sel=$('mDrv');if(!sel)return;const ids=new Set();for(const j of S.jobs){if(j.deliveredBy)ids.add(j.deliveredBy);if(j.status==='collected'&&j.collectedBy)ids.add(j.collectedBy)}
+ for(const [id,st] of Object.entries(S.staff||{}))if(st&&st.role==='driver')ids.add(id);
+ const L=[...ids].map(id=>({id,n:nm(id)})).sort((a,b)=>a.n.localeCompare(b.n));const cur=MAPV.drv;
+ sel.innerHTML='<option value="">All drivers</option>'+L.map(x=>`<option value="${esc(x.id)}">${esc(x.n)}</option>`).join('');
+ if(cur&&L.some(x=>x.id===cur))sel.value=cur;else{sel.value='';MAPV.drv=''}}
+document.addEventListener('change',e=>{if(e.target.id==='mDrv'){MAPV.drv=e.target.value;MAPV.fitKey='';renderMap()}});
 function renderMap(){
- const list=mapJobs(),withD=list.filter(j=>okLoc(j.deliveryLoc)),withC=list.filter(j=>j.status==='collected'&&okLoc(j.collectLoc));
- const noGps=list.filter(j=>!okLoc(j.deliveryLoc)&&!(j.status==='collected'&&okLoc(j.collectLoc))).length;
- $('mNote').textContent=list.length?`${list.length} job(s) · ${withD.length} with delivery GPS · ${withC.length} with collection GPS${noGps?' · '+noGps+' without GPS (not on the map)':''}`:'No jobs for this choice.';
- $('mList').innerHTML=list.map(j=>{const d=okLoc(j.deliveryLoc)?j.deliveryLoc:null,c=j.status==='collected'&&okLoc(j.collectLoc)?j.collectLoc:null,g=d&&c?dist(d,c):null;
+ fillMapDrivers();const list=mapJobs(),withD=list.filter(j=>mD(j)),withC=list.filter(j=>mC(j));
+ const noGps=list.filter(j=>!mD(j)&&!mC(j)).length;
+ $('mNote').textContent=list.length?`${MAPV.drv?nm(MAPV.drv)+': ':''}${list.length} job(s) · ${withD.length} with delivery GPS · ${withC.length} with collection GPS${noGps?' · '+noGps+' without GPS (not on the map)':''}`:'No jobs for this choice.';
+ $('mList').innerHTML=list.map(j=>{const d=mD(j),c=mC(j),g=okLoc(j.deliveryLoc)&&j.status==='collected'&&okLoc(j.collectLoc)?dist(j.deliveryLoc,j.collectLoc):null;
   return `<div class="mrow"><div><b>${esc(j.customerName||'')}</b> · Bin ${esc(j.binNo)} · DO ${esc(j.doNo)}<div class="m">Delivered ${fmtD(j.deliveredAt)} by ${esc(nm(j.deliveredBy))}${j.status==='collected'?' · Collected '+fmtD(j.collectedAt)+' by '+esc(nm(j.collectedBy)):' · on site'}</div>
-  <div class="m">${d?'':'No delivery GPS'}${!d&&j.status==='collected'&&!c?' · ':''}${j.status==='collected'&&!c?'No collection GPS':''}${g!=null?(g>300?`<span class="warn">⚠ Collected ${fmtM(g)} from the delivery spot</span>`:fmtM(g)+' between delivery and collection'):''}</div></div>
-  <div class="acts" style="flex:none">${d?`<button class="b alt sm" data-mfly="${esc(j.id)}">Show</button>`:''}<button class="b alt sm" data-mjob="${esc(j.id)}">Details</button></div></div>`}).join('');
+  <div class="m">${!okLoc(j.deliveryLoc)?'No delivery GPS':''}${!okLoc(j.deliveryLoc)&&j.status==='collected'&&!okLoc(j.collectLoc)?' · ':''}${j.status==='collected'&&!okLoc(j.collectLoc)?'No collection GPS':''}${g!=null?(g>300?`<span class="warn">⚠ Collected ${fmtM(g)} from the delivery spot</span>`:fmtM(g)+' between delivery and collection'):''}</div></div>
+  <div class="acts" style="flex:none">${d||c?`<button class="b alt sm" data-mfly="${esc(j.id)}">Show</button>`:''}<button class="b alt sm" data-mjob="${esc(j.id)}">Details</button></div></div>`}).join('');
  loadLeaflet().then(()=>drawMapLayer(list)).catch(()=>{$('mapBox').innerHTML='<p class="hint" style="padding:16px">The map could not load (no internet?). The list below still works.</p>'})}
 function drawMapLayer(list){
  if(S.view!=='map')return;
@@ -1055,12 +1064,12 @@ function drawMapLayer(list){
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(MAPV.map)}
  MAPV.map.invalidateSize();
  if(MAPV.layer)MAPV.layer.remove();MAPV.layer=L.featureGroup().addTo(MAPV.map);MAPV.marks={};
- for(const j of list){const d=okLoc(j.deliveryLoc)?j.deliveryLoc:null,c=j.status==='collected'&&okLoc(j.collectLoc)?j.collectLoc:null;
+ for(const j of list){const d=mD(j),c=mC(j);
   const head=`<b>${esc(j.customerName||'')}</b><br>Bin ${esc(j.binNo)} · DO ${esc(j.doNo)}<br>`;
   if(d){const m=L.circleMarker([d.lat,d.lng],{radius:9,color:'#1e3a8a',weight:2,fillColor:'#2563eb',fillOpacity:.9}).bindPopup(head+`Delivered ${fmtDT(j.deliveredAt)}<br>by ${esc(nm(j.deliveredBy))}${d.acc?' · ±'+d.acc+' m':''}<br><a href="${esc(mapUrl(d.lat,d.lng))}" target="_blank" rel="noopener">Google Maps</a> · <a href="#" data-mjob="${esc(j.id)}">Details</a>`);m.addTo(MAPV.layer);MAPV.marks[j.id]=m}
   if(c){const m=L.circleMarker([c.lat,c.lng],{radius:8,color:'#14532d',weight:2,fillColor:'#16a34a',fillOpacity:.9}).bindPopup(head+`Collected ${fmtDT(j.collectedAt)}<br>by ${esc(nm(j.collectedBy))}${c.acc?' · ±'+c.acc+' m':''}<br><a href="${esc(mapUrl(c.lat,c.lng))}" target="_blank" rel="noopener">Google Maps</a> · <a href="#" data-mjob="${esc(j.id)}">Details</a>`);m.addTo(MAPV.layer);if(!MAPV.marks[j.id])MAPV.marks[j.id]=m}
   if(d&&c){const far=dist(d,c)>300;L.polyline([[d.lat,d.lng],[c.lat,c.lng]],{color:far?'#ef4444':'#64748b',weight:far?4:2,dashArray:far?null:'5 6'}).addTo(MAPV.layer)}}
- const key=MAPV.f+MAPV.p+':'+list.length;
+ const key=MAPV.f+MAPV.p+MAPV.drv+':'+list.length;
  if(key!==MAPV.fitKey){MAPV.fitKey=key;const fit=()=>{MAPV.map.invalidateSize();const b=MAPV.layer.getBounds();if(b.isValid())MAPV.map.fitBounds(b.pad(.2),{maxZoom:16})};fit();setTimeout(fit,120)}}
 document.addEventListener('click',e=>{if(e.target.closest('#mBack')){e.preventDefault();e.stopImmediatePropagation();const f=MAPV.from;if(f&&f!=='map'&&history.length>1)history.back();else location.hash='#board';return}
  const t=e.target.closest('#mFilt [data-f],#mPer [data-p],[data-mjob],[data-mfly]');if(!t)return;
