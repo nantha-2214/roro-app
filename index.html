@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1a56db">
-<title>RORO Delivery & Collection</title><meta name="roro-build" content="42cd25532a"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="RORO"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script>/* RORO shared backend (Supabase) for the GitHub Pages copy.
+<title>RORO Delivery & Collection</title><meta name="roro-build" content="deacf63b73"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="RORO"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script>/* RORO shared backend (Supabase) for the GitHub Pages copy.
    Gives the app the same calls it uses inside Claude (db, user, assets, downloads),
    with username + password log-in and Driver / Admin / Boss levels.
    The database itself enforces the levels (row level security + a guard trigger). */
@@ -571,9 +571,9 @@ table th{border-bottom:1.5px solid var(--line)}
 #v-settings h2,#v-settings h3{color:#2563eb!important}
 @media(prefers-color-scheme:dark){#v-settings h2,#v-settings h3{color:#60a5fa!important}}
 /* New RORO delivery: key fields in light green */
-#dCust,#cDo,#xDo,#dBin,#dSize,#dPay,#dAmtSel,#dAmt,#dLorry{background:#dcfce7!important;color:#14532d!important;border-color:#86efac!important;font-weight:600}
-#cDo::placeholder,#xDo::placeholder,#dBin::placeholder,#dAmt::placeholder{color:#4d7c5f!important;font-weight:500}
-#dCust option,#dSize option,#dPay option,#dAmtSel option,#dLorry option{background:#fff;color:#111}
+#dCust,#cDo,#xDo,#dBin,#dSize,#cPay,#cAmtSel,#cAmt,#xPay,#xAmtSel,#xAmt,#dLorry{background:#dcfce7!important;color:#14532d!important;border-color:#86efac!important;font-weight:600}
+#cDo::placeholder,#xDo::placeholder,#dBin::placeholder,#cAmt::placeholder,#xAmt::placeholder{color:#4d7c5f!important;font-weight:500}
+#dCust option,#dSize option,#cPay option,#cAmtSel option,#xPay option,#xAmtSel option,#dLorry option{background:#fff;color:#111}
 /* thick yellow line on top of the title bar */
 html body>header,html body header{border-top:8px solid #facc15!important}
 /* Save = green, Delete / Remove = red */
@@ -690,13 +690,12 @@ html body>header,html body header{border-top:8px solid #facc15!important}
      <label for="dSwapJob">Collect the filled bin at this customer</label><select id="dSwapJob"></select>
      <div id="dSwapMore" style="margin-top:8px"><label for="dSwapSite">Take the garbage to (landfill)</label><select id="dSwapSite"></select>
      <label for="xDo" style="margin-top:10px">DO number for the filled bin</label><input id="xDo" placeholder="DO-"><label for="xSign" style="margin-top:10px">Signed by (customer rep)</label><input id="xSign" placeholder="Name on DO">
+     <div style="margin-top:10px"><label for="xPay">Payment</label><select id="xPay"><option value="COD">COD</option><option value="Terms">Terms</option></select></div><div style="margin-top:10px"><label for="xAmtSel">Amount (RM)</label><select id="xAmtSel"><option value="">— Choose amount —</option><option value="other">Other — key in</option></select><input id="xAmt" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Key in amount, e.g. 380" aria-label="Amount (RM), key in" hidden style="margin-top:8px"></div>
      <div class="photo" style="margin-top:10px"><label style="margin-bottom:8px">Chopped & signed DO for the filled bin (proof of collection)</label>
      <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><label class="b red" for="xCam">Snap with camera<input class="vh" id="xCam" type="file" accept="image/*" capture="environment"></label><label class="b alt" for="xGal">Upload from gallery<input class="vh" id="xGal" type="file" accept="image/*" multiple></label></div>
      <div class="shots" id="xShots"></div><div class="hint">Issue the DO for the filled bin, get it chopped and signed, then snap it.</div></div></div></div>
     <div><label for="dBin">RORO Bin No.</label><input id="dBin" required placeholder="e.g. RB-014"></div>
     <div><label for="dSize">Bin size</label><select id="dSize"></select></div>
-    <div><label for="dPay">Payment</label><select id="dPay"><option value="COD">COD</option><option value="Terms">Terms</option></select></div>
-    <div><label for="dAmtSel">Amount (RM)</label><select id="dAmtSel"><option value="">— Choose amount —</option><option value="other">Other — key in</option></select><input id="dAmt" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Key in amount, e.g. 380" aria-label="Amount (RM), key in" hidden style="margin-top:8px"></div>
     <div><label for="dLorry">Lorry number</label><select id="dLorry"></select></div>
     <div class="full"><label for="dAddr">Site address</label><input id="dAddr" placeholder="Street, area, town"></div>
     <div data-phone hidden><label for="dPhone">Customer phone <span class="hint">(admin & boss only)</span></label><input id="dPhone" type="tel" inputmode="tel"></div>
@@ -824,6 +823,7 @@ html body>header,html body header{border-top:8px solid #facc15!important}
  <form class="db" id="fCol" autocomplete="off">
   <div><label for="cDo">DO number</label><input id="cDo" required placeholder="DO-"></div>
   <div><label for="cSign">Signed by (customer rep)</label><input id="cSign" placeholder="Name on DO"></div>
+  <div><label for="cPay">Payment</label><select id="cPay"><option value="COD">COD</option><option value="Terms">Terms</option></select></div><div><label for="cAmtSel">Amount (RM)</label><select id="cAmtSel"><option value="">— Choose amount —</option><option value="other">Other — key in</option></select><input id="cAmt" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Key in amount, e.g. 380" aria-label="Amount (RM), key in" hidden style="margin-top:8px"></div>
   <div class="loc">
      <label for="cLocTxt">Collection location</label><textarea id="cLocTxt" rows="2" placeholder="Lot / building, road, area, landmark — e.g. Lot 12, Jalan Perusahaan 3, beside the guardhouse"></textarea>
      <div class="hint" id="cDist"></div>
@@ -993,7 +993,9 @@ function jobState(j,now=Date.now()){
  return{k:'site',cls:'',big:'Day '+day,small:'Collect by '+fmtD(due),left};
 }
 const payOf=j=>S.pays[j.id]||{status:'unpaid'};
-function termsDue(j){if(j.payType!=='Terms')return j.deliveredAt;const c=S.custs.find(c=>c.id===j.customerId);return j.deliveredAt+((j.termsDays??c?.termsDays??30)*DAY)}
+/* payment type and amount are entered at collection; until then the job is not billed */
+const payWait=j=>!!j.payAtCol&&j.status!=='collected'&&(j.amount==null||j.amount==='')&&payOf(j).status!=='paid';
+function termsDue(j){if(j.payType!=='Terms')return j.payAtCol&&j.collectedAt?j.collectedAt:j.deliveredAt;const c=S.custs.find(c=>c.id===j.customerId);return j.deliveredAt+((j.termsDays??c?.termsDays??30)*DAY)}
 
 /* ---------- bin sizes (ft) ---------- */
 const DEF_SIZES=['12x6x4','14x7x5'];
@@ -1032,10 +1034,11 @@ async function seedRates(){if(S.rates.length)return;for(const a of DEF_RATES)awa
 async function rateAdd(a){a=Math.round(a*100)/100;if(!(a>0))return toast('Enter an amount, e.g. 550');if(rateList().includes(a))return toast('RM '+a.toFixed(2)+' is already in the list');
  try{await seedRates();await S.db.doc('rates/'+rateId(a)).set({amount:a,createdAt:Date.now()});$('rAmt').value='';toast('Added RM '+a.toFixed(2))}catch{toast('Only admins and bosses can change rates')}}
 async function rateDel(a){try{await seedRates();await S.db.doc('rates/'+rateId(a)).delete()}catch{toast('Only admins and bosses can change rates')}}
-function fillAmounts(){const sel=$('dAmtSel');if(!sel)return;const cur=sel.value,typed=$('dAmt').value;const L=rateList();
- sel.innerHTML='<option value="">— Choose amount —</option>'+L.map(a=>`<option value="${a}">${a%1?a.toFixed(2):a}</option>`).join('')+'<option value="other">Other — key in</option>';
- if(cur&&[...sel.options].some(o=>o.value===cur))sel.value=cur;else if(cur&&cur!==''){sel.value='other'}
- if(sel.value==='other'){$('dAmt').hidden=false;$('dAmt').value=typed}else $('dAmt').hidden=true}
+function fillAmounts(){for(const P of ['c','x']){const sel=$(P+'AmtSel'),inp=$(P+'Amt');if(!sel)continue;const cur=sel.value,typed=inp.value;
+ sel.innerHTML='<option value="">— Choose amount —</option>'+rateList().map(a=>`<option value="${a}">${a%1?a.toFixed(2):a}</option>`).join('')+'<option value="other">Other — key in</option>';
+ setAmt(P,cur===''?'':typed);if(cur==='other'&&typed===''){sel.value='other';inp.hidden=false}}}
+function setAmt(P,v){const sel=$(P+'AmtSel'),inp=$(P+'Amt');v=v==null?'':String(v);inp.value=v;
+ sel.value=v===''?'':[...sel.options].some(o=>o.value===v)?v:'other';inp.hidden=sel.value!=='other'}
 document.addEventListener('submit',e=>{if(e.target.id==='fRate'){e.preventDefault();rateAdd(+$('rAmt').value)}});
 /* ---------- Location map (admin & boss): deliveries and collections ---------- */
 const MAPV={f:'site',p:30,drv:'',map:null,layer:null,fitKey:'',focus:null};
@@ -1088,10 +1091,10 @@ document.addEventListener('click',e=>{if(e.target.closest('#mBack')){e.preventDe
  else if(t.dataset.mjob){e.preventDefault();openJob(t.dataset.mjob)}
  else if(t.dataset.mfly){const m=MAPV.marks?.[t.dataset.mfly];if(m){MAPV.map.setView(m.getLatLng(),16);m.openPopup();$('mapBox').scrollIntoView({behavior:'smooth',block:'center'})}}});
 
-/* amount drop-down on New RORO delivery: pick a price or key in */
-function syncAmt(){const sel=$('dAmtSel'),inp=$('dAmt');if(!sel)return;const v=sel.value;
+/* amount drop-down at collection: pick a price or key in */
+function syncAmt(P){const sel=$(P+'AmtSel'),inp=$(P+'Amt'),v=sel.value;
  if(v==='other'){inp.hidden=false;inp.value='';inp.focus()}else{inp.hidden=true;inp.value=v}}
-document.addEventListener('change',e=>{if(e.target.id==='dAmtSel')syncAmt()});
+document.addEventListener('change',e=>{const m=/^([cx])AmtSel$/.exec(e.target.id||'');if(m)syncAmt(m[1])});
 /* ---------- render ---------- */
 function render(){
  if(S.view==='board')renderBoard();
@@ -1101,7 +1104,7 @@ function render(){
  else if(S.view==='settings'){renderSettings();try{renderBoard()}catch{}}
  else if(S.view==='reports')renderReports();
  else if(S.view==='map')renderMap();
- else if(S.view==='deliver'){fillDeliverSelects();gpsPrefetch();if(!$('dAmtSel').options.length||$('dAmtSel').options.length<3)fillAmounts()}
+ else if(S.view==='deliver'){fillDeliverSelects();gpsPrefetch()}
 }
 function renderBoard(){
  const now=Date.now(),open=S.jobs.filter(j=>j.status!=='collected'),st=open.map(j=>jobState(j,now));
@@ -1137,7 +1140,7 @@ function renderBoard(){
   const done=j.status==='collected',due=j.dueAt||(j.deliveredAt+7*DAY),note=s.k==='late'?'Overdue '+(-s.left)+'d':s.k==='soon'?(s.left===0?'Today':'In '+s.left+' day'+(s.left>1?'s':'')):'';
   return `<div class="job job2"><div class="dt"><span class="no">No. ${ix+1}</span><small>Delivered</small><b>${fmtD(j.deliveredAt)}</b></div>
   <div><div class="t">${esc(j.customerName||'Unknown customer')}</div>
-  <div class="m"><span class="tag ${p.status==='paid'?'paid':'unpaid'}">${p.status==='paid'?'PAID':'UNPAID'}</span><span class="tag cod">${esc(j.payType||'COD')}</span>${esc(doT(j))} · Bin ${esc(j.binNo)} · ${esc(j.binSize)}${j.lorryNo?' · Lorry '+esc(j.lorryNo):''}</div>
+  <div class="m">${payWait(j)?'<span class="tag cod">PAY AT COLLECTION</span>':`<span class="tag ${p.status==='paid'?'paid':'unpaid'}">${p.status==='paid'?'PAID':'UNPAID'}</span><span class="tag cod">${esc(j.payType||'COD')}</span>`}${esc(doT(j))} · Bin ${esc(j.binNo)} · ${esc(j.binSize)}${j.lorryNo?' · Lorry '+esc(j.lorryNo):''}</div>
   <div class="m">${j.remindedAt&&j.status!=='collected'?'<b style="color:var(--red)">Reminded '+fmtDT(j.remindedAt)+'</b> · ':''}Delivered by ${esc(nm(j.deliveredBy))}${j.status==='collected'?' · Collected by '+esc(nm(j.collectedBy))+' → '+esc(j.siteName||''):''}${j.address?' · '+esc(j.address):''}</div></div>
   <div class="dt r ${s.cls}"><small>${done?'Collected':'To collect'}</small><b>${fmtD(done?j.collectedAt:due)}</b>${note?`<em>${note}</em>`:''}</div>
   <div class="acts">${j.status!=='collected'&&j.deliveryLoc?.lat!=null?`<a class="b alt sm" href="${esc(mapUrl(j.deliveryLoc.lat,j.deliveryLoc.lng))}" target="_blank" rel="noopener" data-mapjob="${esc(j.id)}" data-which="d">Map</a>`:''}${j.status!=='collected'&&s.k==='late'&&phoneOK()?`<button class="b alt sm" data-wa="${esc(j.id)}">WhatsApp</button>`:''}${j.status!=='collected'?`<button class="b red sm" data-col="${esc(j.id)}">Collect</button>`:''}<button class="b alt sm" data-job="${esc(j.id)}">Details</button></div></div>`}).join('');
@@ -1158,15 +1161,15 @@ function renderCollect(){
   <div class="acts">${l?.lat!=null?`<a class="b alt sm" href="${esc(mapUrl(l.lat,l.lng))}" target="_blank" rel="noopener" data-mapjob="${esc(j.id)}" data-which="d">Map</a>`:''}<button class="b red sm" data-col="${esc(j.id)}">Collect</button></div></div>`}).join('');
 }
 function renderPays(){
- const all=S.jobs,un=all.filter(j=>payOf(j).status!=='paid');
+ const all=S.jobs,un=all.filter(j=>payOf(j).status!=='paid'&&!payWait(j));
  const sum=a=>a.reduce((s,j)=>s+(+j.amount||0),0),now=Date.now();
  const overdueTerms=un.filter(j=>j.payType==='Terms'&&termsDue(j)<now);
  $('pNums').innerHTML=[['Unpaid jobs',un.length,un.length?'red':'','unpaid'],['Outstanding',rm(sum(un)),'','unpaid'],['COD to collect',un.filter(j=>j.payType!=='Terms').length,'','cod'],['Terms past due',overdueTerms.length,overdueTerms.length?'red':'','terms']].map(([l,n,c,k])=>`<button type="button" class="num ${c}" data-ptile="${k}"><b style="font-size:clamp(30px,5vw,48px)">${esc(n)}</b><span>${l}</span></button>`).join('');
  let list=all.slice();const f=S.pfilt;
  if(f==='unpaid')list=un;if(f==='cod')list=un.filter(j=>j.payType!=='Terms');if(f==='terms')list=un.filter(j=>j.payType==='Terms');if(f==='paid')list=all.filter(j=>payOf(j).status==='paid');
  list.sort((a,b)=>termsDue(a)-termsDue(b));
- $('pTable').tBodies[0].innerHTML=list.length?list.map((j,ix)=>{const p=payOf(j),d=termsDue(j),late=p.status!=='paid'&&d<now;
-  return `<tr><td class="nocol">${ix+1}</td><td>${esc(j.doNo)||'–'}</td><td>${esc(j.customerName)}</td>${phoneOK()?`<td>${esc(phoneOf(j.customerId))}</td>`:''}<td>${esc(j.payType||'COD')}</td><td>${rm(j.amount??p.amount)}</td><td style="${late?'color:var(--warn);font-weight:700':''}">${fmtD(d)}</td><td>${p.status==='paid'?`<span class="tag paid">PAID</span> ${fmtD(p.paidAt)}${p.method?' · '+esc(p.method):''}`:'<span class="tag unpaid">UNPAID</span>'}</td><td><button class="b alt sm" data-job="${esc(j.id)}">${p.status==='paid'?'View':'Confirm payment'}</button></td></tr>`}).join(''):'<tr><td colspan="9" class="empty">Nothing here.</td></tr>';
+ $('pTable').tBodies[0].innerHTML=list.length?list.map((j,ix)=>{const p=payOf(j),w8=payWait(j),d=termsDue(j),late=p.status!=='paid'&&!w8&&d<now;
+  return `<tr><td class="nocol">${ix+1}</td><td>${esc(j.doNo)||'–'}</td><td>${esc(j.customerName)}</td>${phoneOK()?`<td>${esc(phoneOf(j.customerId))}</td>`:''}<td>${w8?'At collection':esc(j.payType||'COD')}</td><td>${rm(j.amount??p.amount)}</td><td style="${late?'color:var(--warn);font-weight:700':''}">${w8?'–':fmtD(d)}</td><td>${p.status==='paid'?`<span class="tag paid">PAID</span> ${fmtD(p.paidAt)}${p.method?' · '+esc(p.method):''}`:'<span class="tag unpaid">UNPAID</span>'}</td><td><button class="b alt sm" data-job="${esc(j.id)}">${p.status==='paid'?'View':'Confirm payment'}</button></td></tr>`}).join(''):'<tr><td colspan="9" class="empty">Nothing here.</td></tr>';
 }
 function renderCusts(){
  const q=$('cq').value.trim().toLowerCase();
@@ -1214,8 +1217,13 @@ function suggestCustomer(p){
 }
 /* DO is issued at collection. A DO number or name already saved can only be changed by admin/boss. */
 const doT=j=>j.doNo?(/^do\b/i.test(j.doNo)?'':'DO ')+j.doNo:'DO not issued yet';
-function doFill(P,j){for(const [f,k] of [['Do','doNo'],['Sign','signedBy']]){const e=$(P+f);e.value=j?.[k]||'';e.readOnly=!!(j?.[k])&&!isAdmin()}}
-function doPatch(P,j){const o={};for(const [f,k] of [['Do','doNo'],['Sign','signedBy']]){const v=$(P+f).value.trim();if(v!==(j[k]||''))o[k]=v}return o}
+function doFill(P,j){for(const [f,k] of [['Do','doNo'],['Sign','signedBy']]){const e=$(P+f);e.value=j?.[k]||'';e.readOnly=!!(j?.[k])&&!isAdmin()}
+ const c=S.custs.find(c=>c.id===j?.customerId),has=j?.amount!=null&&j.amount!=='';$(P+'Pay').value=j?.payType||c?.payType||'COD';$(P+'Pay').disabled=!!j?.payType&&!isAdmin();
+ if($(P+'AmtSel').options.length<3)fillAmounts();setAmt(P,has?j.amount:'');$(P+'AmtSel').disabled=$(P+'Amt').disabled=has&&!isAdmin()}
+function doPatch(P,j){const o={};for(const [f,k] of [['Do','doNo'],['Sign','signedBy']]){const v=$(P+f).value.trim();if(v!==(j[k]||''))o[k]=v}
+ const pt=$(P+'Pay').value,av=$(P+'Amt').value,am=av===''?null:+av;if(pt!==(j.payType||''))o.payType=pt;if(am!==(j.amount==null||j.amount===''?null:+j.amount))o.amount=am;return o}
+/* first payment type chosen becomes the customer's usual one */
+async function custPay(P,cid){const c=S.custs.find(c=>c.id===cid);if(c&&!c.payType)try{await S.db.doc('customers/'+cid).update({payType:$(P+'Pay').value})}catch{}}
 let xFor='';function fillXDo(){const id=$('dSwapJob').value;if(id===xFor)return;xFor=id;doFill('x',S.jobs.find(j=>j.id===id))}
 function fillSwap(){
  const box=$('dSwap'),sel=$('dSwapJob'),cid=$('dCust').value,cur=sel.value;
@@ -1228,7 +1236,7 @@ function fillSwap(){
 $('dSwapJob').addEventListener('change',()=>{const v=$('dSwapJob').value;$('dSwapJob').dataset.pick=$('dCust').value+'|'+v;$('dSwapMore').hidden=!v;fillXDo()});
 function pickCustomer(){
  const c=S.custs.find(c=>c.id===$('dCust').value);if(!c)return;
- if(c.address)$('dAddr').value=c.address;$('dPhone').value=phoneOf(c.id);$('dPay').value=c.payType||'COD';
+ if(c.address)$('dAddr').value=c.address;$('dPhone').value=phoneOf(c.id);
 }
 $('dCust').addEventListener('change',()=>{pickCustomer();if($('dCust').value)$('dCustNew').value='';fillSwap()});
 $('dCustNew').addEventListener('input',()=>{if($('dCustNew').value.trim()&&$('dCust').value){$('dCust').value='';fillSwap()}});
@@ -1237,6 +1245,7 @@ const dP=photoWidget('d',3,g=>{if(!dW.pos)dW.set(g,'From photo')});
 $('fDel').addEventListener('submit',async e=>{
  e.preventDefault();if(!S.db)return toast('Not connected yet');
  if($('dCust').value&&$('dSwapJob').value&&!$('xDo').value.trim()){$('xDo').focus();return toast('Enter the DO number for the filled bin')}
+ if($('dCust').value&&$('dSwapJob').value&&$('xAmt').value===''&&!await ask('No amount chosen for the filled bin. Save without an amount?'))return;
  const loc=dW.value(),btn0=$('dSave');btn0.disabled=true;btn0.textContent='Getting GPS…';const ag=await autoGps();btn0.disabled=false;btn0.textContent='Confirm delivery';
  const pos=loc?.lat!=null?loc:ag;
  if(!loc&&!ag&&!await ask(dW.mode==='text'?'No location typed. Save without a delivery location?':'No GPS captured. Save without a delivery location? (You can switch to “Type location” instead.)'))return;
@@ -1246,19 +1255,19 @@ $('fDel').addEventListener('submit',async e=>{
  if(!cust&&!newName)return toast('Choose a customer or type a new name');
  const btn=$('dSave');btn.disabled=true;btn.textContent='Saving…';
  try{
-  if(!cust){const ref=S.db.collection('customers').doc();cust={name:newName,address:$('dAddr').value.trim(),payType:$('dPay').value,termsDays:30,...(pos?{lat:pos.lat,lng:pos.lng}:{}),createdAt:Date.now(),createdBy:S.me};await ref.set(cust);custId=ref.id;await savePhone(custId,$('dPhone').value.trim())}
+  if(!cust){const ref=S.db.collection('customers').doc();cust={name:newName,address:$('dAddr').value.trim(),payType:'',termsDays:30,...(pos?{lat:pos.lat,lng:pos.lng}:{}),createdAt:Date.now(),createdBy:S.me};await ref.set(cust);custId=ref.id;await savePhone(custId,$('dPhone').value.trim())}
   else{const up={},ad=$('dAddr').value.trim();if(pos&&cust.lat==null){up.lat=pos.lat;up.lng=pos.lng}if(ad&&!cust.address)up.address=ad;if(Object.keys(up).length)await S.db.doc('customers/'+custId).update(up);await savePhone(custId,$('dPhone').value.trim())}
   const photoIds=await uploadAll(dP),swapIds=$('dCust').value&&$('dSwapJob').value?await uploadAll(xP):[];
   const now=Date.now(),hire=Math.max(1,+$('dHire').value||7);
   const due=startOfDay(now)+hire*DAY;
   const swap=cust&&$('dSwapJob').value?S.jobs.find(j=>j.id===$('dSwapJob').value&&j.status!=='collected'):null;
-  await S.db.collection('jobs').doc().set({...(swap?{swapOfJobId:swap.id,swapOfBinNo:swap.binNo,swapOfDoNo:$('xDo').value.trim()}:{}),doNo:'',binNo:$('dBin').value.trim(),binSize:$('dSize').value,lorryNo:lorryNorm($('dLorry').value),customerId:custId,customerName:cust.name,address:$('dAddr').value.trim(),payType:$('dPay').value,termsDays:cust.termsDays??30,amount:$('dAmt').value===''?null:+$('dAmt').value,signedBy:'',notes:$('dNotes').value.trim(),hireDays:hire,deliveredAt:now,dueAt:due,deliveredBy:S.me,deliveryLoc:pos||null,deliveryGps:ag||null,deliveryLocText:loc?.text||'',doPhotoId:photoIds[0]||null,doPhotoIds:photoIds,proofV:2,status:'delivered'});
+  await S.db.collection('jobs').doc().set({...(swap?{swapOfJobId:swap.id,swapOfBinNo:swap.binNo,swapOfDoNo:$('xDo').value.trim()}:{}),doNo:'',binNo:$('dBin').value.trim(),binSize:$('dSize').value,lorryNo:lorryNorm($('dLorry').value),customerId:custId,customerName:cust.name,address:$('dAddr').value.trim(),payType:'',termsDays:cust.termsDays??30,amount:null,payAtCol:true,signedBy:'',notes:$('dNotes').value.trim(),hireDays:hire,deliveredAt:now,dueAt:due,deliveredBy:S.me,deliveryLoc:pos||null,deliveryGps:ag||null,deliveryLocText:loc?.text||'',doPhotoId:photoIds[0]||null,doPhotoIds:photoIds,proofV:2,status:'delivered'});
   let swapMsg='';
   if(swap){const so=$('dSwapSite').selectedOptions[0];
-   try{await S.db.doc('jobs/'+swap.id).update({...doPatch('x',swap),status:'collected',collectedAt:now,collectedBy:S.me,collectLoc:ag||pos||null,collectLocText:loc?.text||$('dAddr').value.trim(),collectPhotoId:swapIds[0]||null,collectPhotoIds:swapIds,siteId:so?.value||'A',siteName:so?.textContent||'Dumping Site A',collectNotes:'Exchange: swapped with empty bin '+$('dBin').value.trim(),collectLorryNo:lorryNorm($('dLorry').value)});swapMsg=' · filled bin '+swap.binNo+' collected to '+(so?.textContent||'landfill')}
+   try{await S.db.doc('jobs/'+swap.id).update({...doPatch('x',swap),status:'collected',collectedAt:now,collectedBy:S.me,collectLoc:ag||pos||null,collectLocText:loc?.text||$('dAddr').value.trim(),collectPhotoId:swapIds[0]||null,collectPhotoIds:swapIds,siteId:so?.value||'A',siteName:so?.textContent||'Dumping Site A',collectNotes:'Exchange: swapped with empty bin '+$('dBin').value.trim(),collectLorryNo:lorryNorm($('dLorry').value)});await custPay('x',swap.customerId);swapMsg=' · filled bin '+swap.binNo+' collected to '+(so?.textContent||'landfill')}
    catch(err){swapMsg=' · but bin '+swap.binNo+' was NOT marked collected: '+(err?.message||'error')}}
   try{localStorage.setItem('roro:lastLorry',lorryNorm($('dLorry').value))}catch{}
-  $('fDel').reset();syncAmt();$('dSwapJob').dataset.pick='';dW.reset();dP.reset();xP.reset();xFor='';$('dMatch').hidden=true;$('dSize').value='';fillDeliverSelects();
+  $('fDel').reset();$('dSwapJob').dataset.pick='';dW.reset();dP.reset();xP.reset();xFor='';$('dMatch').hidden=true;$('dSize').value='';fillDeliverSelects();
   toast('Delivery saved — collect by '+fmtD(due)+swapMsg);S.filt='site';[...$('filt').children].forEach(b=>b.classList.toggle('on',b.dataset.f==='site'));S.pendMode='status';location.hash='#board';
  }catch(err){toast('Could not save: '+(err?.message||err?.code||'error'))}
  btn.disabled=false;btn.textContent='Confirm delivery';
@@ -1278,6 +1287,7 @@ function openCollect(id){
 const cP=photoWidget('c',3);
 $('fCol').addEventListener('submit',async e=>{
  e.preventDefault();if(!colJob)return;
+ if($('cAmt').value===''&&!await ask('No amount chosen. Save without an amount?'))return;
  const cl=cW.value();const b=$('cSave');b.disabled=true;b.textContent='Getting GPS…';const ag=await autoGps();b.disabled=false;b.textContent='Collection done';
  if(!cl&&!ag&&!await ask('No GPS and no collection location typed. Save without a collection location?'))return;
  if(!cP.files.length&&!await ask('No photo of the chopped & signed DO. Save without proof of collection?'))return;
@@ -1285,6 +1295,7 @@ $('fCol').addEventListener('submit',async e=>{
  try{
   const photoIds=await uploadAll(cP);
   await S.db.doc('jobs/'+colJob.id).update({...doPatch('c',colJob),status:'collected',collectedAt:Date.now(),collectedBy:S.me,collectLoc:ag||null,collectLocText:cl?.text||'',collectPhotoId:photoIds[0]||null,collectPhotoIds:photoIds,siteId:$('cSite').value,siteName:$('cSite').selectedOptions[0]?.textContent||'',collectNotes:$('cNotes').value.trim(),collectLorryNo:lorryNorm($('cLorry').value)});try{localStorage.setItem('roro:lastLorry',lorryNorm($('cLorry').value))}catch{}
+  await custPay('c',colJob.customerId);
   $('dlgCol').close();toast('Collection confirmed');
  }catch(err){toast('Could not save: '+(err?.message||err?.code||'error'))}
  b.disabled=false;b.textContent='Collection done';
@@ -1302,7 +1313,7 @@ function drawJob(){
  const gapM=j.deliveryLoc&&j.collectLoc?dist(j.deliveryLoc,j.collectLoc):null,gap=gapM!=null?fmtM(gapM):null;
  $('jBody').innerHTML=`
  <div class="tl"><div class="on"><b>Delivered</b> ${fmtDT(j.deliveredAt)} · ${esc(nm(j.deliveredBy))}</div><div class="${j.status==='collected'?'on':''}"><b>${j.status==='collected'?'Collected':'Collect by'}</b> ${j.status==='collected'?fmtDT(j.collectedAt)+' · '+esc(nm(j.collectedBy))+' → '+esc(j.siteName):fmtD(j.dueAt)+' <span class="day '+s.cls+'" style="font-size:15px;display:inline">'+esc(s.small)+'</span>'}</div><div class="${p.status==='paid'?'on':''}"><b>${p.status==='paid'?'Paid':'Payment'}</b> ${p.status==='paid'?fmtD(p.paidAt)+' · '+esc(p.method||'')+' · confirmed by '+esc(nm(p.confirmedBy)):'Not confirmed yet'}</div></div>
- <dl><dt>Customer</dt><dd>${esc(j.customerName)}${phoneOf(j.customerId)?' · '+esc(phoneOf(j.customerId)):''}</dd><dt>Address</dt><dd>${esc(j.address)||'–'}</dd><dt>Bin</dt><dd>${esc(j.binNo)} · ${esc(j.binSize)}</dd><dt>Lorry</dt><dd>${esc(j.lorryNo)||'–'}${j.collectLorryNo&&j.collectLorryNo!==j.lorryNo?' (collected by '+esc(j.collectLorryNo)+')':''}</dd><dt>Collect by</dt><dd>${fmtD(j.dueAt||j.deliveredAt+7*DAY)} <span class="hint">(${Math.round(((j.dueAt||j.deliveredAt+7*DAY)-startOfDay(j.deliveredAt))/DAY)}-day hire)</span>${j.dueOrigAt&&j.dueOrigAt!==j.dueAt?`<br><span class="hint">Changed from ${fmtD(j.dueOrigAt)}${j.dueNote?' · '+esc(j.dueNote):''}${j.dueChangedBy?' · by '+esc(nm(j.dueChangedBy)):''}</span>`:''}</dd>${j.status==='collected'?`<dt>Days on site</dt><dd>${Math.max(1,Math.round((startOfDay(j.collectedAt)-startOfDay(j.deliveredAt))/DAY))} day(s)${j.collectedAt<startOfDay(j.dueAt||j.deliveredAt+7*DAY)?' · collected early':j.collectedAt>=startOfDay(j.dueAt||j.deliveredAt+7*DAY)+DAY?' · collected late':' · on the due day'}</dd>`:''}${j.swapOfBinNo?`<dt>Exchange</dt><dd>Swapped with filled bin ${esc(j.swapOfBinNo)} (DO ${esc(j.swapOfDoNo||'')}) — collected to landfill on delivery</dd>`:''}<dt>Signed by</dt><dd>${esc(j.signedBy)||'–'}</dd><dt>Payment</dt><dd>${esc(j.payType)} · ${rm(j.amount??p.amount)}${j.payType==='Terms'?' · due '+fmtD(termsDue(j)):''}${p.status==='paid'&&p.amount!=null?' · received '+rm(p.amount):''}</dd>
+ <dl><dt>Customer</dt><dd>${esc(j.customerName)}${phoneOf(j.customerId)?' · '+esc(phoneOf(j.customerId)):''}</dd><dt>Address</dt><dd>${esc(j.address)||'–'}</dd><dt>Bin</dt><dd>${esc(j.binNo)} · ${esc(j.binSize)}</dd><dt>Lorry</dt><dd>${esc(j.lorryNo)||'–'}${j.collectLorryNo&&j.collectLorryNo!==j.lorryNo?' (collected by '+esc(j.collectLorryNo)+')':''}</dd><dt>Collect by</dt><dd>${fmtD(j.dueAt||j.deliveredAt+7*DAY)} <span class="hint">(${Math.round(((j.dueAt||j.deliveredAt+7*DAY)-startOfDay(j.deliveredAt))/DAY)}-day hire)</span>${j.dueOrigAt&&j.dueOrigAt!==j.dueAt?`<br><span class="hint">Changed from ${fmtD(j.dueOrigAt)}${j.dueNote?' · '+esc(j.dueNote):''}${j.dueChangedBy?' · by '+esc(nm(j.dueChangedBy)):''}</span>`:''}</dd>${j.status==='collected'?`<dt>Days on site</dt><dd>${Math.max(1,Math.round((startOfDay(j.collectedAt)-startOfDay(j.deliveredAt))/DAY))} day(s)${j.collectedAt<startOfDay(j.dueAt||j.deliveredAt+7*DAY)?' · collected early':j.collectedAt>=startOfDay(j.dueAt||j.deliveredAt+7*DAY)+DAY?' · collected late':' · on the due day'}</dd>`:''}${j.swapOfBinNo?`<dt>Exchange</dt><dd>Swapped with filled bin ${esc(j.swapOfBinNo)} (DO ${esc(j.swapOfDoNo||'')}) — collected to landfill on delivery</dd>`:''}<dt>Signed by</dt><dd>${esc(j.signedBy)||'–'}</dd><dt>Payment</dt><dd>${payWait(j)?'Entered at collection':esc(j.payType||'COD')+' · '+rm(j.amount??p.amount)}${j.payType==='Terms'?' · due '+fmtD(termsDue(j)):''}${p.status==='paid'&&p.amount!=null?' · received '+rm(p.amount):''}</dd>
  <dt>Delivery location</dt><dd>${locLine(j.deliveryLoc,j.deliveryLocText,j.id,'d')}</dd><dt>Collection location</dt><dd>${j.status==='collected'?(j.collectLocText?esc(j.collectLocText)+(j.collectLoc?'<br>':''):'')+(j.collectLoc?locLine(j.collectLoc,'',j.id,'c'):j.collectLocText?'':'<span class="hint">Not captured</span>')+(gap?(gapM>300?`<br><b style="color:#ef4444">⚠ Collected ${gap} from the delivery spot</b>`:` <span class="hint">· ${gap} from delivery point</span>`):''):'–'}</dd><dt>Notes</dt><dd>${esc([j.notes,j.collectNotes].filter(Boolean).join(' / '))||'–'}</dd></dl>
  <div class="grid"><div><label>${j.proofV===2?'Bin at site (proof of delivery)':'Signed DO'}</label>${imgs(j.doPhotoIds,j.doPhotoId,j.proofV===2?'Bin at site':'Signed DO')}</div><div><label>${j.proofV===2?'Signed DO (proof of collection)':'At collection'}</label>${imgs(j.collectPhotoIds,j.collectPhotoId,j.proofV===2?'Signed DO':'Collection photo')}</div></div>
  ${isAdmin()&&j.status!=='collected'?`<form id="fDue" class="loc"><h3>Change collect-by date</h3><p class="hint" style="margin-top:0">If the customer asks for collection earlier (or later), set the new date. Overdue alerts, WhatsApp reminders and reports follow the new date.</p><div class="grid">
@@ -1487,7 +1498,7 @@ function renderReports(){
   h+=table(RT.drivers);loadNames(ids);
  }
  if(R.tab==='customers'){
-  const m={};for(const j of del){const k=j.customerId||j.customerName;(m[k]||=(m[k]={name:j.customerName,pay:j.payType,j:[]})).j.push(j)}
+  const m={};for(const j of del){const k=j.customerId||j.customerName,g=(m[k]||={name:j.customerName,pay:'',j:[]});g.pay||=j.payType;g.j.push(j)}
   const rows=Object.values(m).map(c=>[c.name,c.pay||'COD',c.j.length,rm(sum(c.j,j=>j.amount)),rm(sum(c.j,paidAmt)),rm(sum(c.j,owed)),c.j.filter(j=>j.status!=='collected'&&jobState(j,now).k==='late').length]).sort((a,b)=>b[2]-a[2]);
   RT.customers={key:'customers',title:'Customers in this period',cols:['Customer','Payment','Jobs','Billed','Paid','Outstanding','Overdue bins'],num:[2,3,4,5,6],rows,total:['Total','',del.length,rm(sum(del,j=>j.amount)),rm(sum(del,paidAmt)),rm(sum(del,owed)),'']};
   h+=table(RT.customers);
@@ -1522,7 +1533,7 @@ function renderReports(){
   h+=table(RT.sites);
  }
  if(R.tab==='jobs'){
-  const rows=del.slice().sort((a,b)=>a.deliveredAt-b.deliveredAt).map(j=>[j.doNo||'–',j.binNo,j.binSize,j.customerName,fmtDT(j.deliveredAt),nm(j.deliveredBy),j.lorryNo||'',j.status==='collected'?fmtDT(j.collectedAt):'On site',j.collectedBy?nm(j.collectedBy):'',j.collectLorryNo||'',j.siteName||'',j.payType||'COD',rm(j.amount),payOf(j).status==='paid'?'Paid':'Unpaid']);
+  const rows=del.slice().sort((a,b)=>a.deliveredAt-b.deliveredAt).map(j=>[j.doNo||'–',j.binNo,j.binSize,j.customerName,fmtDT(j.deliveredAt),nm(j.deliveredBy),j.lorryNo||'',j.status==='collected'?fmtDT(j.collectedAt):'On site',j.collectedBy?nm(j.collectedBy):'',j.collectLorryNo||'',j.siteName||'',payWait(j)?'At collection':j.payType||'COD',rm(j.amount),payOf(j).status==='paid'?'Paid':payWait(j)?'–':'Unpaid']);
   RT.jobs={key:'jobs',title:'All jobs delivered in period',cols:['DO','Bin','Size','Customer','Delivered','Delivered by','Lorry (deliver)','Collected','Collected by','Lorry (collect)','Dumping site','Payment','Amount','Paid'],num:[12],rows,total:['Total',del.length+' jobs','','','','','','','','','','',rm(sum(del,j=>j.amount)),'']};
   h+=table(RT.jobs);
   {const lm={};for(const j of del){const a=j.lorryNo||'(not set)';(lm[a]||=[0,0])[0]++}for(const j of col){{const a=j.collectLorryNo||'(not set)';(lm[a]||=[0,0])[1]++}}
