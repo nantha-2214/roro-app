@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1a56db">
-<title>RORO Delivery & Collection</title><meta name="roro-build" content="948ddba8df"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="RORO"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script>/* RORO shared backend (Supabase) for the GitHub Pages copy.
+<title>RORO Delivery & Collection</title><meta name="roro-build" content="0c173f0cd1"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="RORO"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script>/* RORO shared backend (Supabase) for the GitHub Pages copy.
    Gives the app the same calls it uses inside Claude (db, user, assets, downloads),
    with username + password log-in and Driver / Admin / Boss levels.
    The database itself enforces the levels (row level security + a guard trigger). */
@@ -467,6 +467,7 @@ td.nocol{color:var(--mut);font-weight:700;width:1%;white-space:nowrap}
 .dt em{display:inline-block;margin-top:4px;font-style:normal;font-size:12px;font-weight:800;padding:1px 6px;border-radius:4px;background:currentColor}
 .dt em{color:inherit}.dt.late b,.dt.late em{color:var(--warn)}.dt.soon b,.dt.soon em{color:var(--amb)}.dt.done b{color:var(--ok)}
 .dt.late em,.dt.soon em{background:none;border:1.5px solid currentColor}
+.dt.done em{background:none;border:1.5px solid currentColor;color:var(--ok)}.dt.done.was-late em{color:#f87171}
 @media(max-width:600px){#v-board .job.job2{grid-template-columns:72px minmax(0,1fr) 80px;gap:4px 10px}#v-board .job.job2 .acts{grid-column:1/-1}.dt b{font-size:16px}.dt small{font-size:10px;letter-spacing:0;white-space:nowrap}.dt em{font-size:11px;white-space:nowrap}}
 
 /* frozen Home button */
@@ -718,7 +719,7 @@ main.wrap{padding-bottom:60px}
     <div><label for="dLorry">Lorry number</label><select id="dLorry"></select></div>
     <div class="full"><label for="dAddr">Site address</label><input id="dAddr" placeholder="Street, area, town"></div>
     <div data-phone hidden><label for="dPhone">Customer phone <span class="hint">(admin & boss only)</span></label><input id="dPhone" type="tel" inputmode="tel"></div>
-        <div><label for="dHire">Hire days before collection</label><input id="dHire" type="number" min="1" max="30" value="7"></div>
+        <div><label for="dHire">Hire days before collection</label><input id="dHire" type="number" min="1" max="30" value="6"></div>
     <div class="full loc" id="dLoc">
 <div><label>Location</label><div class="seg" id="dMode"><button type="button" data-m="gps" class="on">GPS location</button><button type="button" data-m="text">Type location</button></div></div>
      <div class="locp" id="dPaneGps">
@@ -1003,9 +1004,16 @@ function applyRole(){
 }
 
 /* ---------- derived job state ---------- */
+/* standard hire period in days; each job keeps its own collect-by date */
+const HIRE=6;
+const dayN=n=>n+' day'+(n===1?'':'s');
+const siteDays=j=>Math.max(1,Math.round((startOfDay(j.collectedAt)-startOfDay(j.deliveredAt))/DAY));
+/* how a finished collection compares with its collect-by date: negative = early, positive = late */
+const colDiff=j=>Math.round((startOfDay(j.collectedAt)-startOfDay(j.dueAt||(j.deliveredAt+HIRE*DAY)))/DAY);
+const colTiming=j=>{const d=colDiff(j);return d<0?dayN(-d)+' early':d>0?dayN(d)+' late':'On due day'};
 function jobState(j,now=Date.now()){
  if(j.status==='collected')return{k:'collected',cls:'done',big:'✓',small:'Collected '+fmtD(j.collectedAt)};
- const due=j.dueAt||(j.deliveredAt+7*DAY),left=Math.ceil((startOfDay(due)-startOfDay(now))/DAY);
+ const due=j.dueAt||(j.deliveredAt+HIRE*DAY),left=Math.ceil((startOfDay(due)-startOfDay(now))/DAY);
  const day=Math.floor((startOfDay(now)-startOfDay(j.deliveredAt))/DAY)+1;
  if(left<0)return{k:'late',cls:'late',big:'+'+(-left)+'d',small:'Overdue since '+fmtD(due),left};
  if(left<=2)return{k:'soon',cls:'soon',big:left===0?'Today':left+'d',small:left===0?'Collect today':'Collect by '+fmtD(due),left};
@@ -1129,7 +1137,7 @@ function renderBoard(){
  const now=Date.now(),open=S.jobs.filter(j=>j.status!=='collected'),st=open.map(j=>jobState(j,now));
  const today=startOfDay(now),colToday=S.jobs.filter(j=>j.status==='collected'&&j.collectedAt>=today).length;
  const delToday=S.jobs.filter(j=>j.deliveredAt>=today).length;
- const unpaid=S.jobs.filter(j=>payOf(j).status!=='paid').length;
+ const unpaid=S.jobs.filter(j=>payOf(j).status!=='paid'&&!payWait(j)).length;
  {const L=sizeList(),known=new Set(L.map(z=>z.ft)),oth=open.filter(j=>!known.has(szN(j.binSize))),other=oth.length;
   const rows=L.map(z=>{const out=yardOut(z.label),t=Math.max(z.qty,out);return [z.label,t,out,t-out]});
   {const g={};oth.forEach(j=>{const n=szN(j.binSize),k=(j.binSize?String(j.binSize):'No size')+' *';g[k]=(g[k]||0)+1});Object.entries(g).forEach(([k,c])=>rows.push([k,c,c,0]))}
@@ -1156,12 +1164,12 @@ function renderBoard(){
  if(!S.loaded){$('jobs').innerHTML='<p class="empty">Loading jobs…</p>';return}
  if(!list.length){$('jobs').innerHTML=`<p class="empty">${S.jobs.length?'No jobs match.':'No deliveries yet. Drivers start with “New RORO delivery”.'}</p>`;return}
  $('jobs').innerHTML=list.map((j,ix)=>{const s=jobState(j,now),p=payOf(j);
-  const done=j.status==='collected',due=j.dueAt||(j.deliveredAt+7*DAY),note=s.k==='late'?'Overdue '+(-s.left)+'d':s.k==='soon'?(s.left===0?'Today':'In '+s.left+' day'+(s.left>1?'s':'')):'';
+  const done=j.status==='collected',due=j.dueAt||(j.deliveredAt+HIRE*DAY),note=s.k==='late'?'Overdue '+(-s.left)+'d':s.k==='soon'?(s.left===0?'Today':'In '+s.left+' day'+(s.left>1?'s':'')):done?colTiming(j):'';
   return `<div class="job job2"><div class="dt"><span class="no">No. ${ix+1}</span><small>Delivered</small><b>${fmtD(j.deliveredAt)}</b></div>
   <div><div class="t">${esc(j.customerName||'Unknown customer')}</div>
   <div class="m">${payWait(j)?'<span class="tag cod">PAY AT COLLECTION</span>':`<span class="tag ${p.status==='paid'?'paid':'unpaid'}">${p.status==='paid'?'PAID':'UNPAID'}</span><span class="tag cod">${esc(j.payType||'COD')}</span>`}${esc(doT(j))} · Bin ${esc(j.binNo)} · ${esc(j.binSize)}${j.lorryNo?' · Lorry '+esc(j.lorryNo):''}</div>
   <div class="m">${j.remindedAt&&j.status!=='collected'?'<b style="color:var(--red)">Reminded '+fmtDT(j.remindedAt)+'</b> · ':''}Delivered by ${esc(nm(j.deliveredBy))}${j.status==='collected'?' · Collected by '+esc(nm(j.collectedBy))+' → '+esc(j.siteName||''):''}${j.address?' · '+esc(j.address):''}</div></div>
-  <div class="dt r ${s.cls}"><small>${done?'Collected':'To collect'}</small><b>${fmtD(done?j.collectedAt:due)}</b>${note?`<em>${note}</em>`:''}</div>
+  <div class="dt r ${s.cls}${done&&colDiff(j)>0?' was-late':''}"><small>${done?'Collected':'To collect'}</small><b>${fmtD(done?j.collectedAt:due)}</b>${note?`<em>${note}</em>`:''}</div>
   <div class="acts">${j.status!=='collected'&&j.deliveryLoc?.lat!=null?`<a class="b alt sm" href="${esc(mapUrl(j.deliveryLoc.lat,j.deliveryLoc.lng))}" target="_blank" rel="noopener" data-mapjob="${esc(j.id)}" data-which="d">Map</a>`:''}${j.status!=='collected'&&s.k==='late'&&phoneOK()?`<button class="b alt sm" data-wa="${esc(j.id)}">WhatsApp</button>`:''}${j.status!=='collected'?`<button class="b red sm" data-col="${esc(j.id)}">Collect</button>`:''}<button class="b alt sm" data-job="${esc(j.id)}">Details</button></div></div>`}).join('');
  loadNames(S.jobs.flatMap(j=>[j.deliveredBy,j.collectedBy]));
 }
@@ -1284,7 +1292,7 @@ $('fDel').addEventListener('submit',async e=>{
  if($('dCust').value&&$('dSwapJob').value&&!xP.files.length&&!await ask('No photo of the chopped & signed DO for the filled bin. Save without proof of collection?'))return;
  let custId=$('dCust').value,cust=S.custs.find(c=>c.id===custId);const newName=$('dCustNew').value.trim();
  if(!cust&&!newName)return toast('Choose a customer or type a new name');
- const btn=$('dSave');{const h=Math.max(1,+$('dHire').value||7);btn.disabled=true;btn.classList.add('lite');btn.textContent='Check the details…';
+ const btn=$('dSave');{const h=Math.max(1,+$('dHire').value||HIRE);btn.disabled=true;btn.classList.add('lite');btn.textContent='Check the details…';
   const ok=await previewDelivery({customer:cust?cust.name:newName,isNew:!cust,bin:$('dBin').value.trim(),size:$('dSize').value,lorry:lorryNorm($('dLorry').value),addr:$('dAddr').value.trim(),phone:phoneOK()?$('dPhone').value.trim():'',hire:h,due:startOfDay(Date.now())+h*DAY,pos,locText:loc?.text||'',notes:$('dNotes').value.trim(),swap:cust&&$('dSwapJob').value?S.jobs.find(j=>j.id===$('dSwapJob').value&&j.status!=='collected'):null,swapSite:$('dSwapSite').selectedOptions[0]?.textContent||''});
   if(!ok){btn.disabled=false;btn.classList.remove('lite');btn.textContent='Confirm delivery';return}}
  btn.textContent='Saving…';
@@ -1292,7 +1300,7 @@ $('fDel').addEventListener('submit',async e=>{
   if(!cust){const ref=S.db.collection('customers').doc();cust={name:newName,address:$('dAddr').value.trim(),payType:'',termsDays:30,...(pos?{lat:pos.lat,lng:pos.lng}:{}),createdAt:Date.now(),createdBy:S.me};await ref.set(cust);custId=ref.id;await savePhone(custId,$('dPhone').value.trim())}
   else{const up={},ad=$('dAddr').value.trim();if(pos&&cust.lat==null){up.lat=pos.lat;up.lng=pos.lng}if(ad&&!cust.address)up.address=ad;if(Object.keys(up).length)await S.db.doc('customers/'+custId).update(up);await savePhone(custId,$('dPhone').value.trim())}
   const photoIds=await uploadAll(dP),swapIds=$('dCust').value&&$('dSwapJob').value?await uploadAll(xP):[];
-  const now=Date.now(),hire=Math.max(1,+$('dHire').value||7);
+  const now=Date.now(),hire=Math.max(1,+$('dHire').value||HIRE);
   const due=startOfDay(now)+hire*DAY;
   const swap=cust&&$('dSwapJob').value?S.jobs.find(j=>j.id===$('dSwapJob').value&&j.status!=='collected'):null;
   await S.db.collection('jobs').doc().set({...(swap?{swapOfJobId:swap.id,swapOfBinNo:swap.binNo,swapOfDoNo:$('xDo').value.trim()}:{}),doNo:'',binNo:$('dBin').value.trim(),binSize:$('dSize').value,lorryNo:lorryNorm($('dLorry').value),customerId:custId,customerName:cust.name,address:$('dAddr').value.trim(),payType:'',termsDays:cust.termsDays??30,amount:null,payAtCol:true,signedBy:'',notes:$('dNotes').value.trim(),hireDays:hire,deliveredAt:now,dueAt:due,deliveredBy:S.me,deliveryLoc:pos||null,deliveryGps:ag||null,deliveryLocText:loc?.text||'',doPhotoId:photoIds[0]||null,doPhotoIds:photoIds,proofV:2,status:'delivered'});
@@ -1330,7 +1338,7 @@ $('fCol').addEventListener('submit',async e=>{
   const photoIds=await uploadAll(cP);
   await S.db.doc('jobs/'+colJob.id).update({...doPatch('c',colJob),status:'collected',collectedAt:Date.now(),collectedBy:S.me,collectLoc:ag||null,collectLocText:cl?.text||'',collectPhotoId:photoIds[0]||null,collectPhotoIds:photoIds,siteId:$('cSite').value,siteName:$('cSite').selectedOptions[0]?.textContent||'',collectNotes:$('cNotes').value.trim(),collectLorryNo:lorryNorm($('cLorry').value)});try{localStorage.setItem('roro:lastLorry',lorryNorm($('cLorry').value))}catch{}
   await custPay('c',colJob.customerId);
-  $('dlgCol').close();toast('Collection confirmed');
+  $('dlgCol').close();{const d=colDiff({...colJob,collectedAt:Date.now()});toast('Collection confirmed'+(d<0?' — '+dayN(-d)+' early':''))}
  }catch(err){toast('Could not save: '+(err?.message||err?.code||'error'))}
  b.disabled=false;b.textContent='Collection done';
 });
@@ -1347,7 +1355,7 @@ function drawJob(){
  const gapM=j.deliveryLoc&&j.collectLoc?dist(j.deliveryLoc,j.collectLoc):null,gap=gapM!=null?fmtM(gapM):null;
  $('jBody').innerHTML=`
  <div class="tl"><div class="on"><b>Delivered</b> ${fmtDT(j.deliveredAt)} · ${esc(nm(j.deliveredBy))}</div><div class="${j.status==='collected'?'on':''}"><b>${j.status==='collected'?'Collected':'Collect by'}</b> ${j.status==='collected'?fmtDT(j.collectedAt)+' · '+esc(nm(j.collectedBy))+' → '+esc(j.siteName):fmtD(j.dueAt)+' <span class="day '+s.cls+'" style="font-size:15px;display:inline">'+esc(s.small)+'</span>'}</div><div class="${p.status==='paid'?'on':''}"><b>${p.status==='paid'?'Paid':'Payment'}</b> ${p.status==='paid'?fmtD(p.paidAt)+' · '+esc(p.method||'')+' · confirmed by '+esc(nm(p.confirmedBy)):'Not confirmed yet'}</div></div>
- <dl><dt>Customer</dt><dd>${esc(j.customerName)}${phoneOf(j.customerId)?' · '+esc(phoneOf(j.customerId)):''}</dd><dt>Address</dt><dd>${esc(j.address)||'–'}</dd><dt>Bin</dt><dd>${esc(j.binNo)} · ${esc(j.binSize)}</dd><dt>Lorry</dt><dd>${esc(j.lorryNo)||'–'}${j.collectLorryNo&&j.collectLorryNo!==j.lorryNo?' (collected by '+esc(j.collectLorryNo)+')':''}</dd><dt>Collect by</dt><dd>${fmtD(j.dueAt||j.deliveredAt+7*DAY)} <span class="hint">(${Math.round(((j.dueAt||j.deliveredAt+7*DAY)-startOfDay(j.deliveredAt))/DAY)}-day hire)</span>${j.dueOrigAt&&j.dueOrigAt!==j.dueAt?`<br><span class="hint">Changed from ${fmtD(j.dueOrigAt)}${j.dueNote?' · '+esc(j.dueNote):''}${j.dueChangedBy?' · by '+esc(nm(j.dueChangedBy)):''}</span>`:''}</dd>${j.status==='collected'?`<dt>Days on site</dt><dd>${Math.max(1,Math.round((startOfDay(j.collectedAt)-startOfDay(j.deliveredAt))/DAY))} day(s)${j.collectedAt<startOfDay(j.dueAt||j.deliveredAt+7*DAY)?' · collected early':j.collectedAt>=startOfDay(j.dueAt||j.deliveredAt+7*DAY)+DAY?' · collected late':' · on the due day'}</dd>`:''}${j.swapOfBinNo?`<dt>Exchange</dt><dd>Swapped with filled bin ${esc(j.swapOfBinNo)} (DO ${esc(j.swapOfDoNo||'')}) — collected to landfill on delivery</dd>`:''}<dt>Signed by</dt><dd>${esc(j.signedBy)||'–'}</dd><dt>Payment</dt><dd>${payWait(j)?'Entered at collection':esc(j.payType||'COD')+' · '+rm(j.amount??p.amount)}${j.payType==='Terms'?' · due '+fmtD(termsDue(j)):''}${p.status==='paid'&&p.amount!=null?' · received '+rm(p.amount):''}</dd>
+ <dl><dt>Customer</dt><dd>${esc(j.customerName)}${phoneOf(j.customerId)?' · '+esc(phoneOf(j.customerId)):''}</dd><dt>Address</dt><dd>${esc(j.address)||'–'}</dd><dt>Bin</dt><dd>${esc(j.binNo)} · ${esc(j.binSize)}</dd><dt>Lorry</dt><dd>${esc(j.lorryNo)||'–'}${j.collectLorryNo&&j.collectLorryNo!==j.lorryNo?' (collected by '+esc(j.collectLorryNo)+')':''}</dd><dt>${j.status==='collected'?'Was due':'Collect by'}</dt><dd>${fmtD(j.dueAt||j.deliveredAt+HIRE*DAY)} <span class="hint">(${Math.round(((j.dueAt||j.deliveredAt+HIRE*DAY)-startOfDay(j.deliveredAt))/DAY)}-day hire)</span>${j.dueOrigAt&&j.dueOrigAt!==j.dueAt?`<br><span class="hint">Changed from ${fmtD(j.dueOrigAt)}${j.dueNote?' · '+esc(j.dueNote):''}${j.dueChangedBy?' · by '+esc(nm(j.dueChangedBy)):''}</span>`:''}</dd>${j.status==='collected'?`<dt>Days on site</dt><dd>${dayN(siteDays(j))} · <b style="color:var(--${colDiff(j)>0?'warn':'ok'})">${colDiff(j)?'collected '+colTiming(j):'collected on the due day'}</b></dd>`:''}${j.swapOfBinNo?`<dt>Exchange</dt><dd>Swapped with filled bin ${esc(j.swapOfBinNo)} (DO ${esc(j.swapOfDoNo||'')}) — collected to landfill on delivery</dd>`:''}<dt>Signed by</dt><dd>${esc(j.signedBy)||'–'}</dd><dt>Payment</dt><dd>${payWait(j)?'Entered at collection':esc(j.payType||'COD')+' · '+rm(j.amount??p.amount)}${j.payType==='Terms'?' · due '+fmtD(termsDue(j)):''}${p.status==='paid'&&p.amount!=null?' · received '+rm(p.amount):''}</dd>
  <dt>Delivery location</dt><dd>${locLine(j.deliveryLoc,j.deliveryLocText,j.id,'d')}</dd><dt>Collection location</dt><dd>${j.status==='collected'?(j.collectLocText?esc(j.collectLocText)+(j.collectLoc?'<br>':''):'')+(j.collectLoc?locLine(j.collectLoc,'',j.id,'c'):j.collectLocText?'':'<span class="hint">Not captured</span>')+(gap?(gapM>300?`<br><b style="color:#ef4444">⚠ Collected ${gap} from the delivery spot</b>`:` <span class="hint">· ${gap} from delivery point</span>`):''):'–'}</dd><dt>Notes</dt><dd>${esc([j.notes,j.collectNotes].filter(Boolean).join(' / '))||'–'}</dd></dl>
  <div class="grid"><div><label>${j.proofV===2?'Bin at site (proof of delivery)':'Signed DO'}</label>${imgs(j.doPhotoIds,j.doPhotoId,j.proofV===2?'Bin at site':'Signed DO')}</div><div><label>${j.proofV===2?'Signed DO (proof of collection)':'At collection'}</label>${imgs(j.collectPhotoIds,j.collectPhotoId,j.proofV===2?'Signed DO':'Collection photo')}</div></div>
  ${isAdmin()&&j.status!=='collected'?`<form id="fDue" class="loc"><h3>Change collect-by date</h3><p class="hint" style="margin-top:0">If the customer asks for collection earlier (or later), set the new date. Overdue alerts, WhatsApp reminders and reports follow the new date.</p><div class="grid">
@@ -1370,7 +1378,7 @@ function drawJob(){
     toast(st==='paid'?'Payment saved: '+rm(amt)+' received':'Payment saved as unpaid');drawJob()}
    catch(err){toast('Could not save payment: '+(err?.message||err?.code||'error'))}
    finally{if(btn&&btn.isConnected){btn.disabled=false;btn.textContent='Save payment'}}});
-  if($('fDue')){const cur=j.dueAt||j.deliveredAt+7*DAY;$('jDue').value=ymd(cur);$('jDue').min=ymd(j.deliveredAt);
+  if($('fDue')){const cur=j.dueAt||j.deliveredAt+HIRE*DAY;$('jDue').value=ymd(cur);$('jDue').min=ymd(j.deliveredAt);
    $('fDue').addEventListener('submit',async e=>{e.preventDefault();const v=$('jDue').value;if(!v)return;const [y,m,d]=v.split('-').map(Number),nd=new Date(y,m-1,d).getTime();
     if(nd<startOfDay(j.deliveredAt))return toast('The date cannot be before the delivery date');if(nd===startOfDay(cur))return toast('That is already the collect-by date');
     if(!await ask('Change collect-by date for bin '+j.binNo+' from '+fmtD(cur)+' to '+fmtD(nd)+'?','Yes, change'))return;
@@ -1496,7 +1504,7 @@ function period(){
 const inP=(t,[a,b])=>t!=null&&t>=a&&t<b;
 const pct=(x,n)=>n?Math.round(100*x/n)+'%':'–';
 const sum=(a,f)=>a.reduce((s,x)=>s+(+f(x)||0),0);
-const onTime=j=>j.status==='collected'&&j.collectedAt<startOfDay(j.dueAt||j.deliveredAt+7*DAY)+DAY;
+const onTime=j=>j.status==='collected'&&j.collectedAt<startOfDay(j.dueAt||j.deliveredAt+HIRE*DAY)+DAY;
 const hasLoc=(j,k)=>!!(j[k+'Loc']||j[k+'LocText']);
 const paidAmt=j=>{const p=payOf(j);return p.status==='paid'?(p.amount??j.amount??0):0};
 const owed=j=>Math.max(0,(+j.amount||0)-paidAmt(j));
@@ -1515,7 +1523,7 @@ function renderReports(){
  RT={};let h='';
  if(R.tab==='summary'){
   const hire=col.length?(sum(col,j=>(j.collectedAt-j.deliveredAt)/DAY)/col.length).toFixed(1)+' d':'–';
-  h+=kpis([['Deliveries',del.length],['Collections',col.length],['Collected on time',pct(col.filter(onTime).length,col.length),'ok'],['Average hire',hire],['Billed (deliveries)',rm(sum(del,j=>j.amount))],['Payments received',rm(sum(paidIn,paidAmt)),'ok'],['Outstanding now',rm(sum(J,owed)),'red'],['Overdue bins now',late.length,late.length?'red':'']]);
+  h+=kpis([['Deliveries',del.length],['Collections',col.length],['Collected on time',pct(col.filter(onTime).length,col.length),'ok'],['Collected early',col.filter(j=>colDiff(j)<0).length],['Average hire',hire],['Billed (deliveries)',rm(sum(del,j=>j.amount))],['Payments received',rm(sum(paidIn,paidAmt)),'ok'],['Outstanding now',rm(sum(J,owed)),'red'],['Overdue bins now',late.length,late.length?'red':'']]);
   const span=(P[1]-P[0])/DAY,byMonth=span>62,keys=[],lab={};
   const key=t=>{const d=new Date(t);return byMonth?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'):startOfDay(t)};
   for(let t=P[0];t<P[1]&&t<=now;){const k=key(t);if(!keys.includes(k)){keys.push(k);lab[k]=byMonth?new Date(t).toLocaleDateString(undefined,{month:'short',year:'2-digit'}):new Date(t).toLocaleDateString(undefined,{day:'numeric',month:'short'})}const d=new Date(t);t=byMonth?+new Date(d.getFullYear(),d.getMonth()+1,1):+new Date(d.getFullYear(),d.getMonth(),d.getDate()+1)}
@@ -1569,8 +1577,8 @@ function renderReports(){
   h+=table(RT.sites);
  }
  if(R.tab==='jobs'){
-  const rows=del.slice().sort((a,b)=>a.deliveredAt-b.deliveredAt).map(j=>[j.doNo||'–',j.binNo,j.binSize,j.customerName,fmtDT(j.deliveredAt),nm(j.deliveredBy),j.lorryNo||'',j.status==='collected'?fmtDT(j.collectedAt):'On site',j.collectedBy?nm(j.collectedBy):'',j.collectLorryNo||'',j.siteName||'',payWait(j)?'At collection':j.payType||'COD',rm(j.amount),payOf(j).status==='paid'?'Paid':payWait(j)?'–':'Unpaid']);
-  RT.jobs={key:'jobs',title:'All jobs delivered in period',cols:['DO','Bin','Size','Customer','Delivered','Delivered by','Lorry (deliver)','Collected','Collected by','Lorry (collect)','Dumping site','Payment','Amount','Paid'],num:[12],rows,total:['Total',del.length+' jobs','','','','','','','','','','',rm(sum(del,j=>j.amount)),'']};
+  const rows=del.slice().sort((a,b)=>a.deliveredAt-b.deliveredAt).map(j=>[j.doNo||'–',j.binNo,j.binSize,j.customerName,fmtDT(j.deliveredAt),nm(j.deliveredBy),j.lorryNo||'',j.status==='collected'?fmtDT(j.collectedAt):'On site',j.collectedBy?nm(j.collectedBy):'',j.collectLorryNo||'',j.siteName||'',j.status==='collected'?siteDays(j):'',j.status==='collected'?colTiming(j):'',payWait(j)?'At collection':j.payType||'COD',rm(j.amount),payOf(j).status==='paid'?'Paid':payWait(j)?'–':'Unpaid']);
+  RT.jobs={key:'jobs',title:'All jobs delivered in period',cols:['DO','Bin','Size','Customer','Delivered','Delivered by','Lorry (deliver)','Collected','Collected by','Lorry (collect)','Dumping site','Days on site','Early / late','Payment','Amount','Paid'],num:[11,14],rows,total:['Total',del.length+' jobs','','','','','','','','','','','','',rm(sum(del,j=>j.amount)),'']};
   h+=table(RT.jobs);
   {const lm={};for(const j of del){const a=j.lorryNo||'(not set)';(lm[a]||=[0,0])[0]++}for(const j of col){{const a=j.collectLorryNo||'(not set)';(lm[a]||=[0,0])[1]++}}
    const lr=Object.entries(lm).sort((x,y)=>x[0].localeCompare(y[0])).map(([k,v])=>[k,v[0],v[1],v[0]+v[1]]);
@@ -1591,7 +1599,7 @@ $('rOut').addEventListener('click',async e=>{const b=e.target.closest('button');
 function ask(msg,yes){return new Promise(res=>{const d=document.createElement('dialog');d.innerHTML=`<div class="db"><p style="margin:0;font-weight:700">${esc(msg)}</p><div class="bar"><button class="b red" value="y">${esc(yes||'Yes')}</button><button class="b alt" value="n">Cancel</button></div></div>`;document.body.append(d);d.addEventListener('click',e=>{const b=e.target.closest('button');if(b){d.close();d.remove();res(b.value==='y')}});d.addEventListener('cancel',()=>{d.remove();res(false)});d.showModal()})}
 
 /* Export: all jobs, not only the visible filter */
-addEventListener('claude:export',e=>e.detail.setRows('#jobs',S.jobs.map(j=>({'DO':j.doNo,'Bin':j.binNo,'Size':j.binSize,'Lorry':j.lorryNo||'','Collect lorry':j.collectLorryNo||'','Customer':j.customerName,'Address':j.address,'Delivered':fmtDT(j.deliveredAt),'Delivered by':nm(j.deliveredBy),'Delivery location':j.deliveryLoc?j.deliveryLoc.lat+','+j.deliveryLoc.lng:(j.deliveryLocText||''),'Collect by':fmtD(j.dueAt),'Collect-by changed':j.dueOrigAt&&j.dueOrigAt!==j.dueAt?'From '+fmtD(j.dueOrigAt)+(j.dueNote?' ('+j.dueNote+')':''):'','Status':j.status,'Collected':fmtDT(j.collectedAt),'Collected by':nm(j.collectedBy),'Collection location':j.collectLoc?j.collectLoc.lat+','+j.collectLoc.lng:(j.collectLocText||''),'Dumping site':j.siteName||'','Payment':j.payType,'Amount':j.amount??'','Paid':payOf(j).status}))));
+addEventListener('claude:export',e=>e.detail.setRows('#jobs',S.jobs.map(j=>({'DO':j.doNo,'Bin':j.binNo,'Size':j.binSize,'Lorry':j.lorryNo||'','Collect lorry':j.collectLorryNo||'','Customer':j.customerName,'Address':j.address,'Delivered':fmtDT(j.deliveredAt),'Delivered by':nm(j.deliveredBy),'Delivery location':j.deliveryLoc?j.deliveryLoc.lat+','+j.deliveryLoc.lng:(j.deliveryLocText||''),'Collect by':fmtD(j.dueAt),'Collect-by changed':j.dueOrigAt&&j.dueOrigAt!==j.dueAt?'From '+fmtD(j.dueOrigAt)+(j.dueNote?' ('+j.dueNote+')':''):'','Status':j.status,'Collected':fmtDT(j.collectedAt),'Collected by':nm(j.collectedBy),'Collection location':j.collectLoc?j.collectLoc.lat+','+j.collectLoc.lng:(j.collectLocText||''),'Dumping site':j.siteName||'','Days on site':j.status==='collected'?siteDays(j):'','Early / late':j.status==='collected'?colTiming(j):'','Payment':j.payType,'Amount':j.amount??'','Paid':payOf(j).status}))));
 
 /* ---------- boot ---------- */
 route();
