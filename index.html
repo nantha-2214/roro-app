@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1a56db">
-<title>RORO Delivery & Collection</title><meta name="roro-build" content="0c173f0cd1"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="RORO"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script>/* RORO shared backend (Supabase) for the GitHub Pages copy.
+<title>RORO Delivery & Collection</title><meta name="roro-build" content="4a7bc1f765"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="RORO"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script>/* RORO shared backend (Supabase) for the GitHub Pages copy.
    Gives the app the same calls it uses inside Claude (db, user, assets, downloads),
    with username + password log-in and Driver / Admin / Boss levels.
    The database itself enforces the levels (row level security + a guard trigger). */
@@ -1269,18 +1269,22 @@ $('dCust').addEventListener('change',()=>{pickCustomer();if($('dCust').value)$('
 $('dCustNew').addEventListener('input',()=>{if($('dCustNew').value.trim()&&$('dCust').value){$('dCust').value='';fillSwap()}});
 const xP=photoWidget('x',3);
 const dP=photoWidget('d',3,g=>{if(!dW.pos)dW.set(g,'From photo')});
-/* preview before saving a delivery: resolves true only on "Press to confirm" */
-function previewDelivery(o){return new Promise(res=>{const miss='<span class="miss">Not filled</span>',v=x=>x?esc(x):miss,opt=(l,x)=>x?`<dt>${l}</dt><dd>${esc(x)}</dd>`:'';
- const pics=(w,alt)=>w.files.length?'<div class="shots" style="margin:0">'+w.files.map((f,i)=>`<img class="thumb" src="${f.url}" alt="${alt} ${i+1}">`).join('')+'</div>':'<span class="miss">No photo</span>';
- const d=document.createElement('dialog');d.id='dlgPrev';d.setAttribute('aria-label','Check the delivery details');
- d.innerHTML=`<div class="dh"><h3>Check the details</h3><button class="x" type="button" value="n" aria-label="Go back">×</button></div><div class="db">
+/* preview before saving a delivery or collection: resolves true only on "Press to confirm" */
+const pvMiss='<span class="miss">Not filled</span>',pvV=x=>x?esc(x):pvMiss,pvPics=(w,alt)=>w.files.length?'<div class="shots" style="margin:0">'+w.files.map((f,i)=>`<img class="thumb" src="${f.url}" alt="${alt} ${i+1}">`).join('')+'</div>':'<span class="miss">No photo</span>';
+const pvLoc=(pos,txt)=>[txt?esc(txt):'',pos?(txt?'<span class="hint">':'')+'GPS saved'+(pos.acc?' (±'+esc(pos.acc)+' m)':'')+(txt?'</span>':''):txt?'<span class="hint">(typed, no GPS)</span>':''].filter(Boolean).join(' ')||'<span class="miss">No location</span>';
+function previewBox(title,body){return new Promise(res=>{const d=document.createElement('dialog');d.id='dlgPrev';d.setAttribute('aria-label',title);
+ d.innerHTML=`<div class="dh"><h3>${esc(title)}</h3><button class="x" type="button" value="n" aria-label="Go back">×</button></div><div class="db">
  <p class="hint" style="margin:0">Nothing is saved yet. Check everything, then press the light blue button.</p>
- <dl><dt>Customer</dt><dd><b>${esc(o.customer)}</b>${o.isNew?' <span class="hint">(new customer)</span>':''}</dd><dt>RORO Bin No.</dt><dd><b>${v(o.bin)}</b></dd><dt>Bin size</dt><dd>${v(o.size)}</dd><dt>Lorry</dt><dd>${v(o.lorry)}</dd><dt>Site address</dt><dd>${v(o.addr)}</dd>${opt('Phone',o.phone)}<dt>Collect by</dt><dd>${fmtD(o.due)} <span class="hint">(${o.hire}-day hire)</span></dd><dt>Location</dt><dd>${o.pos?'GPS saved'+(o.pos.acc?' (±'+esc(o.pos.acc)+' m)':''):o.locText?esc(o.locText)+' <span class="hint">(typed, no GPS)</span>':'<span class="miss">No location</span>'}</dd>${opt('Notes',o.notes)}<dt>Bin photo</dt><dd>${pics(dP,'Bin at site')}</dd></dl>
- ${o.swap?`<h4>Exchange: filled bin to collect</h4><dl><dt>Filled bin</dt><dd><b>${esc(o.swap.binNo)}</b></dd><dt>Take to</dt><dd>${v(o.swapSite)}</dd><dt>DO number</dt><dd>${v($('xDo').value.trim())}</dd><dt>Signed by</dt><dd>${v($('xSign').value.trim())}</dd><dt>Payment</dt><dd>${esc($('xPay').value)}</dd><dt>Amount</dt><dd>${$('xAmt').value===''?miss:rm(+$('xAmt').value)}</dd><dt>Signed DO</dt><dd>${pics(xP,'Signed DO')}</dd></dl>`:''}
+ ${body}
  <div class="pvact"><button class="b lite" type="button" value="y" id="pvOk">Press to confirm</button><button class="b alt" type="button" value="n">Go back and edit</button></div></div>`;
  const end=x=>{if(d.open)d.close();d.remove();res(x)};
  d.addEventListener('click',e=>{const b=e.target.closest('button');if(b)end(b.value==='y')});d.addEventListener('cancel',e=>{e.preventDefault();end(false)});
  document.body.append(d);d.showModal();d.scrollTop=0;d.querySelector('.dh .x').blur()})}
+function previewDelivery(o){const opt=(l,x)=>x?`<dt>${l}</dt><dd>${esc(x)}</dd>`:'';
+ return previewBox('Check the details',`<dl><dt>Customer</dt><dd><b>${esc(o.customer)}</b>${o.isNew?' <span class="hint">(new customer)</span>':''}</dd><dt>RORO Bin No.</dt><dd><b>${pvV(o.bin)}</b></dd><dt>Bin size</dt><dd>${pvV(o.size)}</dd><dt>Lorry</dt><dd>${pvV(o.lorry)}</dd><dt>Site address</dt><dd>${pvV(o.addr)}</dd>${opt('Phone',o.phone)}<dt>Collect by</dt><dd>${fmtD(o.due)} <span class="hint">(${o.hire}-day hire)</span></dd><dt>Location</dt><dd>${o.pos?'GPS saved'+(o.pos.acc?' (±'+esc(o.pos.acc)+' m)':''):o.locText?esc(o.locText)+' <span class="hint">(typed, no GPS)</span>':'<span class="miss">No location</span>'}</dd>${opt('Notes',o.notes)}<dt>Bin photo</dt><dd>${pvPics(dP,'Bin at site')}</dd></dl>
+ ${o.swap?`<h4>Exchange: filled bin to collect</h4><dl><dt>Filled bin</dt><dd><b>${esc(o.swap.binNo)}</b></dd><dt>Take to</dt><dd>${pvV(o.swapSite)}</dd><dt>DO number</dt><dd>${pvV($('xDo').value.trim())}</dd><dt>Signed by</dt><dd>${pvV($('xSign').value.trim())}</dd><dt>Payment</dt><dd>${esc($('xPay').value)}</dd><dt>Amount</dt><dd>${$('xAmt').value===''?pvMiss:rm(+$('xAmt').value)}</dd><dt>Signed DO</dt><dd>${pvPics(xP,'Signed DO')}</dd></dl>`:''}`)}
+function previewCollection(j,ag,txt){const now=Date.now(),d=colDiff({...j,collectedAt:now}),a=$('cAmt').value,L=lorryNorm($('cLorry').value),n=$('cNotes').value.trim();
+ return previewBox('Check the collection',`<dl><dt>Customer</dt><dd><b>${esc(j.customerName||'Unknown customer')}</b></dd><dt>RORO Bin No.</dt><dd><b>${esc(j.binNo)}</b> · ${esc(j.binSize||'')}</dd><dt>DO number</dt><dd><b>${pvV($('cDo').value.trim())}</b></dd><dt>Signed by</dt><dd>${pvV($('cSign').value.trim())}</dd><dt>Payment</dt><dd>${esc($('cPay').value)}</dd><dt>Amount</dt><dd>${a===''?pvMiss:'<b>'+rm(+a)+'</b>'}</dd><dt>Delivered</dt><dd>${fmtD(j.deliveredAt)} <span class="hint">(due ${fmtD(j.dueAt||j.deliveredAt+HIRE*DAY)}${d<0?', '+dayN(-d)+' early':d>0?', '+dayN(d)+' late':', on the due day'})</span></dd><dt>Location</dt><dd>${pvLoc(ag,txt)}</dd><dt>Lorry</dt><dd>${pvV(L)}</dd><dt>Dumping site</dt><dd>${pvV($('cSite').selectedOptions[0]?.textContent||'')}</dd>${n?`<dt>Notes</dt><dd>${esc(n)}</dd>`:''}<dt>Signed DO</dt><dd>${pvPics(cP,'Signed DO')}</dd></dl>`)}
 $('fDel').addEventListener('submit',async e=>{
  e.preventDefault();if(!S.db)return toast('Not connected yet');
  if($('dCust').value&&$('dSwapJob').value&&!$('xDo').value.trim()){$('xDo').focus();return toast('Enter the DO number for the filled bin')}
@@ -1333,14 +1337,16 @@ $('fCol').addEventListener('submit',async e=>{
  const cl=cW.value();const b=$('cSave');b.disabled=true;b.textContent='Getting GPS…';const ag=await autoGps();b.disabled=false;b.textContent='Collection done';
  if(!cl&&!ag&&!await ask('No GPS and no collection location typed. Save without a collection location?'))return;
  if(!cP.files.length&&!await ask('No photo of the chopped & signed DO. Save without proof of collection?'))return;
- b.disabled=true;b.textContent='Saving…';
+ b.disabled=true;b.classList.add('lite');b.textContent='Check the details…';
+ if(!await previewCollection(colJob,ag,cl?.text||'')){b.disabled=false;b.classList.remove('lite');b.textContent='Collection done';return}
+ b.textContent='Saving…';
  try{
   const photoIds=await uploadAll(cP);
   await S.db.doc('jobs/'+colJob.id).update({...doPatch('c',colJob),status:'collected',collectedAt:Date.now(),collectedBy:S.me,collectLoc:ag||null,collectLocText:cl?.text||'',collectPhotoId:photoIds[0]||null,collectPhotoIds:photoIds,siteId:$('cSite').value,siteName:$('cSite').selectedOptions[0]?.textContent||'',collectNotes:$('cNotes').value.trim(),collectLorryNo:lorryNorm($('cLorry').value)});try{localStorage.setItem('roro:lastLorry',lorryNorm($('cLorry').value))}catch{}
   await custPay('c',colJob.customerId);
   $('dlgCol').close();{const d=colDiff({...colJob,collectedAt:Date.now()});toast('Collection confirmed'+(d<0?' — '+dayN(-d)+' early':''))}
  }catch(err){toast('Could not save: '+(err?.message||err?.code||'error'))}
- b.disabled=false;b.textContent='Collection done';
+ b.disabled=false;b.classList.remove('lite');b.textContent='Collection done';
 });
 
 /* ---------- job detail ---------- */
