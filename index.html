@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1a56db">
-<title>RORO Delivery & Collection</title><meta name="roro-build" content="3605a277d0"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="RORO"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script>/* RORO shared backend (Supabase) for the GitHub Pages copy.
+<title>RORO Delivery & Collection</title><meta name="roro-build" content="cfee5b008c"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="RORO"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script>/* RORO shared backend (Supabase) for the GitHub Pages copy.
    Gives the app the same calls it uses inside Claude (db, user, assets, downloads),
    with username + password log-in and Driver / Admin / Boss levels.
    The database itself enforces the levels (row level security + a guard trigger). */
@@ -334,7 +334,7 @@ body{padding-bottom:env(safe-area-inset-bottom)}
  dialog{inset:0;width:100%;max-width:none;height:100%;max-height:none;margin:0;border:0}
  dialog .dh{padding-top:calc(14px + env(safe-area-inset-top))}
  dialog .db{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
- #fDel .grid>div:last-child{position:sticky;bottom:calc(64px + env(safe-area-inset-bottom));background:var(--bg);padding:8px 0;z-index:2}
+ #fDel .grid>div:last-child{position:sticky;bottom:calc(74px + env(safe-area-inset-bottom));background:var(--bg);padding:8px 0;z-index:2}
  #fDel #dSave,#cSave{width:100%;min-height:52px;font-size:17px}
  label.b{flex:1 1 140px}
  .shot img{width:96px;height:96px}
@@ -576,6 +576,10 @@ table th{border-bottom:1.5px solid var(--line)}
 #dCust option,#dSize option,#cPay option,#cAmtSel option,#xPay option,#xAmtSel option,#dLorry option{background:#fff;color:#111}
 /* thick yellow line on top of the title bar */
 html body>header,html body header{border-top:8px solid #facc15!important}
+/* room below every page: nothing hides behind the bottom menu, and short lists can be scrolled up and stay there */
+main.wrap{padding-bottom:60px}
+@media(max-width:999px){main.wrap{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+ #home[data-mode=status],#home[data-mode=summary],#v-payments,#v-customers{padding-bottom:45vh}}
 /* keep the RORO Collection buttons and the Collection done button in reach while scrolling */
 #home[data-mode=status] .hside{position:sticky;top:calc(var(--hh,0px) + var(--mh,0px));z-index:4;background:var(--bg);padding:0 0 8px;width:100%;max-width:none;flex:0 0 100%;grid-column:1/-1;align-self:start}
 #home[data-mode=status] .sopts{margin-top:0;padding:6px}
