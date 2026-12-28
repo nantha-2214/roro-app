@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1a56db">
-<title>RORO Delivery & Collection</title><meta name="roro-build" content="deacf63b73"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="RORO"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script>/* RORO shared backend (Supabase) for the GitHub Pages copy.
+<title>RORO Delivery & Collection</title><meta name="roro-build" content="3605a277d0"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="RORO"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script>/* RORO shared backend (Supabase) for the GitHub Pages copy.
    Gives the app the same calls it uses inside Claude (db, user, assets, downloads),
    with username + password log-in and Driver / Admin / Boss levels.
    The database itself enforces the levels (row level security + a guard trigger). */
@@ -576,6 +576,14 @@ table th{border-bottom:1.5px solid var(--line)}
 #dCust option,#dSize option,#cPay option,#cAmtSel option,#xPay option,#xAmtSel option,#dLorry option{background:#fff;color:#111}
 /* thick yellow line on top of the title bar */
 html body>header,html body header{border-top:8px solid #facc15!important}
+/* keep the RORO Collection buttons and the Collection done button in reach while scrolling */
+#home[data-mode=status] .hside{position:sticky;top:calc(var(--hh,0px) + var(--mh,0px));z-index:4;background:var(--bg);padding:0 0 8px;width:100%;max-width:none;flex:0 0 100%;grid-column:1/-1;align-self:start}
+#home[data-mode=status] .sopts{margin-top:0;padding:6px}
+#home[data-mode=status] .sopts .so{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:6px}
+#home[data-mode=status] .sopts .so b{font-size:22px;line-height:1}
+#dlgCol #cSave{position:sticky;bottom:12px;z-index:2;min-height:54px;font-size:17px;box-shadow:0 0 0 12px var(--bg),0 -10px 18px 8px rgba(0,0,0,.35)}
+#dlgCol .db{padding-bottom:12px}
+@media(max-width:720px){#dlgCol #cSave{bottom:calc(12px + env(safe-area-inset-bottom))}#dlgCol .db{padding-bottom:calc(12px + env(safe-area-inset-bottom))}}
 /* Save = green, Delete / Remove = red */
 .b.is-save,button.is-save{background:linear-gradient(180deg,#16a34a,#15803d)!important;border-color:#15803d!important;color:#fff!important;box-shadow:0 4px 12px rgba(21,128,61,.3)!important}
 .b.is-del,button.is-del{background:linear-gradient(180deg,#dc2626,#b91c1c)!important;border-color:#b91c1c!important;color:#fff!important;box-shadow:0 4px 12px rgba(185,28,28,.3)!important}
@@ -1282,7 +1290,7 @@ function openCollect(id){
  $('fCol').reset();doFill('c',colJob);cW.reset();cP.reset();$('cDist').textContent='';fillLorries();gpsPrefetch();
  const sites=S.sites.length?S.sites:[{id:'A',name:'Dumping Site A'}];
  $('cSite').innerHTML=sites.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
- $('dlgCol').showModal();
+ $('dlgCol').showModal();$('dlgCol').scrollTop=0;
 }
 const cP=photoWidget('c',3);
 $('fCol').addEventListener('submit',async e=>{
@@ -1399,8 +1407,10 @@ function setMode(m){const menu=!m;$('home').dataset.mode=m||'menu';$('quick').hi
 function setOpts(o){setMode(o?'status':null)}function setList(o){if(o&&$('home').dataset.mode!=='status')setMode('status')}function setStat(o){setMode(o?'summary':null)}
 $('filtBtn').addEventListener('click',()=>setMode('status'));
 $('statBtn').addEventListener('click',()=>setMode('summary'));
+$('filt').addEventListener('click',e=>{if(e.target.closest('[data-f]'))window.scrollTo({top:0})});
 document.addEventListener('click',e=>{const a=e.target.closest('a[href="#board"]');if(!a)return;const m=a.dataset.mode||null;if(S.view==='board')setMode(m);else S.pendMode=m});
-{const hh=()=>{const h=document.querySelector('body>header');document.documentElement.style.setProperty('--hh',(getComputedStyle(h).position==='sticky'?h.offsetHeight:0)+'px')};hh();addEventListener('resize',hh)}
+{const hh=()=>{const h=document.querySelector('body>header');document.documentElement.style.setProperty('--hh',(getComputedStyle(h).position==='sticky'?h.offsetHeight:0)+'px')};hh();addEventListener('resize',hh);
+ const mh=()=>document.documentElement.style.setProperty('--mh',$('modeHead').offsetHeight+'px');if(self.ResizeObserver){new ResizeObserver(mh).observe($('modeHead'));new ResizeObserver(hh).observe(document.querySelector('body>header'))}}
 setMode(null);
 
 $('q').addEventListener('input',renderBoard);$('kq').addEventListener('input',renderCollect);$('cq').addEventListener('input',renderCusts);
