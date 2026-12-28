@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1a56db">
-<title>RORO Delivery & Collection</title><meta name="roro-build" content="4a7bc1f765"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="RORO"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script>/* RORO shared backend (Supabase) for the GitHub Pages copy.
+<title>RORO Delivery & Collection</title><meta name="roro-build" content="7c3925a6a6"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="RORO"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script>/* RORO shared backend (Supabase) for the GitHub Pages copy.
    Gives the app the same calls it uses inside Claude (db, user, assets, downloads),
    with username + password log-in and Driver / Admin / Boss levels.
    The database itself enforces the levels (row level security + a guard trigger). */
@@ -584,6 +584,12 @@ button.b.lite{background:linear-gradient(180deg,#bae6fd,#7dd3fc)!important;borde
 #dlgPrev .thumb{max-width:120px;max-height:120px;margin:0}
 #dlgPrev .pvact{display:grid;gap:10px;position:sticky;bottom:0;background:var(--bg);padding:10px 0 calc(4px + env(safe-area-inset-bottom));z-index:2}
 #dlgPrev .pvact .b{width:100%;min-height:54px;font-size:17px}
+/* delete buttons and the delete warning */
+button.b[data-rdel],button.b[data-zdel],button.b[data-rtdel],button.b[data-ldel],button.b[data-sdel],button.b[data-tdel],.delwarn button.dwy{background:linear-gradient(180deg,#ef4444,#b91c1c)!important;border-color:#b91c1c!important;color:#fff!important}
+dialog.delwarn{inset:0;margin:auto;width:min(420px,calc(100vw - 32px));height:max-content;max-height:calc(100dvh - 32px);border:3px solid #ef4444;border-radius:18px}
+.delwarn .dwh{background:#b91c1c;color:#fff;font-size:22px;font-weight:800;padding:14px 18px}
+.delwarn .db{padding:18px!important;gap:12px}.delwarn .dwt{margin:0;font-size:18px;overflow-wrap:anywhere}.delwarn .dwn{margin:0;color:#fca5a5;font-weight:600}
+.delwarn .dwb{display:grid;gap:12px;margin-top:6px}.delwarn .dwb .b{width:100%;min-height:52px;font-size:17px}
 /* room below every page: nothing hides behind the bottom menu, and short lists can be scrolled up and stay there */
 main.wrap{padding-bottom:60px}
 @media(max-width:999px){main.wrap{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
@@ -962,7 +968,7 @@ async function upload(file){
 /* Photo widget: camera snap or gallery, up to max photos */
 function photoWidget(P,max,onAdd){
  const box=$(P+'Shots'),w={files:[],reset(){w.files=[];draw()}};
- function draw(){box.innerHTML='';w.files.forEach((f,i)=>{const d=document.createElement('div');d.className='shot';const im=document.createElement('img');im.src=f.url;im.alt='Photo '+(i+1);const x=document.createElement('button');x.type='button';x.textContent='×';x.ariaLabel='Remove photo '+(i+1);x.onclick=async()=>{if(!await ask('Remove photo '+(i+1)+'?','Yes, remove'))return;URL.revokeObjectURL(f.url);w.files.splice(i,1);draw()};d.append(im,x);box.append(d)})}
+ function draw(){box.innerHTML='';w.files.forEach((f,i)=>{const d=document.createElement('div');d.className='shot';const im=document.createElement('img');im.src=f.url;im.alt='Photo '+(i+1);const x=document.createElement('button');x.type='button';x.textContent='×';x.ariaLabel='Delete photo '+(i+1);x.onclick=async()=>{if(!await askDel('photo '+(i+1),'You will need to take it again.'))return;URL.revokeObjectURL(f.url);w.files.splice(i,1);draw()};d.append(im,x);box.append(d)})}
  async function add(e){for(const f of [...e.target.files]){if(w.files.length>=max){toast('Up to '+max+' photos');break}w.files.push({file:f,url:URL.createObjectURL(f)});try{const g=exifGps(await f.slice(0,262144).arrayBuffer());if(g)onAdd?.(g)}catch{}}e.target.value='';draw()}
  $(P+'Cam').addEventListener('change',add);$(P+'Gal').addEventListener('change',add);
  return w;
@@ -1205,14 +1211,14 @@ function renderCusts(){
 }
 function renderSettings(){
  const R=Object.entries(S.rems).sort((a,b)=>(a[1].role+a[1].name).localeCompare(b[1].role+b[1].name));
- $('rList').innerHTML=R.length?R.map(([id,r])=>`<div class="p"><span><b>${esc(r.name)}</b> · ${esc(cap(r.role))} · ${esc(r.wa)}</span><button class="b alt sm" data-rdel="${esc(id)}">Remove</button></div>`).join(''):'<p class="empty" style="padding:8px 0">No contacts yet. Add drivers, admins and bosses who should get reminders.</p>';
+ $('rList').innerHTML=R.length?R.map(([id,r])=>`<div class="p"><span><b>${esc(r.name)}</b> · ${esc(cap(r.role))} · ${esc(r.wa)}</span><button class="b alt sm" data-rdel="${esc(id)}">Delete</button></div>`).join(''):'<p class="empty" style="padding:8px 0">No contacts yet. Add drivers, admins and bosses who should get reminders.</p>';
  {const out=yardOut;
- $('sizes').innerHTML=sizeList().length?`<table class="ztab"><thead><tr><th>Size</th><th>At yard now</th><th></th></tr></thead><tbody>${sizeList().map(z=>{const o=out(z.label);return `<tr><td><input value="${esc(z.label)}" data-zin="${esc(z.id)}" aria-label="Bin size" style="width:120px"></td><td><input type="number" min="0" step="1" inputmode="numeric" value="${Math.max(0,z.qty-o)}" data-zqty="${esc(z.id)}" aria-label="Bins at yard now, ${esc(z.label)}"></td><td class="za"><button class="b sm" data-zsave="${esc(z.id)}">Save</button><button class="b alt sm" data-zdel="${esc(z.id)}">Remove</button></td></tr>`}).join('')}</tbody></table>`:'<p class="hint">No sizes yet. Add one below.</p>'}
- $('rates').innerHTML=rateList().map(a=>`<div class="bar" style="border-bottom:1px solid var(--line);padding-bottom:8px"><b style="flex:1">RM ${esc(a.toFixed(2))}</b><button class="b alt sm" data-rtdel="${esc(String(a))}">Remove</button></div>`).join('')||'<p class="hint">No rates. Add one below.</p>';
- $('lorries').innerHTML=S.lorries.length?S.lorries.map(l=>`<div class="bar" style="border-bottom:1px solid var(--line);padding-bottom:8px"><b style="flex:1">${esc(l.no)}</b><button class="b alt sm" data-ldel="${esc(l.id)}">Remove</button></div>`).join(''):'<p class="empty" style="padding:8px 0">No lorries yet. Add your lorry numbers here.</p>';
- $('sites').innerHTML=S.sites.length?S.sites.map(s=>`<div class="bar" style="border-bottom:1px solid var(--line);padding-bottom:8px"><b style="flex:1">${esc(s.name)}</b><button class="b alt sm" data-sdel="${esc(s.id)}">Remove</button></div>`).join(''):'<p class="empty" style="padding:8px 0">No sites yet. Collections will use “Dumping Site A” until you add one.</p>';
+ $('sizes').innerHTML=sizeList().length?`<table class="ztab"><thead><tr><th>Size</th><th>At yard now</th><th></th></tr></thead><tbody>${sizeList().map(z=>{const o=out(z.label);return `<tr><td><input value="${esc(z.label)}" data-zin="${esc(z.id)}" aria-label="Bin size" style="width:120px"></td><td><input type="number" min="0" step="1" inputmode="numeric" value="${Math.max(0,z.qty-o)}" data-zqty="${esc(z.id)}" aria-label="Bins at yard now, ${esc(z.label)}"></td><td class="za"><button class="b sm" data-zsave="${esc(z.id)}">Save</button><button class="b alt sm" data-zdel="${esc(z.id)}">Delete</button></td></tr>`}).join('')}</tbody></table>`:'<p class="hint">No sizes yet. Add one below.</p>'}
+ $('rates').innerHTML=rateList().map(a=>`<div class="bar" style="border-bottom:1px solid var(--line);padding-bottom:8px"><b style="flex:1">RM ${esc(a.toFixed(2))}</b><button class="b alt sm" data-rtdel="${esc(String(a))}">Delete</button></div>`).join('')||'<p class="hint">No rates. Add one below.</p>';
+ $('lorries').innerHTML=S.lorries.length?S.lorries.map(l=>`<div class="bar" style="border-bottom:1px solid var(--line);padding-bottom:8px"><b style="flex:1">${esc(l.no)}</b><button class="b alt sm" data-ldel="${esc(l.id)}">Delete</button></div>`).join(''):'<p class="empty" style="padding:8px 0">No lorries yet. Add your lorry numbers here.</p>';
+ $('sites').innerHTML=S.sites.length?S.sites.map(s=>`<div class="bar" style="border-bottom:1px solid var(--line);padding-bottom:8px"><b style="flex:1">${esc(s.name)}</b><button class="b alt sm" data-sdel="${esc(s.id)}">Delete</button></div>`).join(''):'<p class="empty" style="padding:8px 0">No sites yet. Collections will use “Dumping Site A” until you add one.</p>';
  const ids=Object.keys(S.staff);
- $('team').innerHTML=ids.length?ids.map(id=>`<div class="bar" style="border-bottom:1px solid var(--line);padding-bottom:8px"><b style="flex:1">${esc(nm(id))}</b><select data-role="${esc(id)}" style="width:auto">${['driver','admin','boss'].map(r=>`<option value="${r}" ${S.staff[id].role===r?'selected':''}>${r[0].toUpperCase()+r.slice(1)}</option>`).join('')}</select><button class="b alt sm" data-tdel="${esc(id)}">Remove</button></div>`).join(''):'<p class="empty" style="padding:8px 0">Nobody assigned yet. Unassigned people are drivers; the owner is boss.</p>';
+ $('team').innerHTML=ids.length?ids.map(id=>`<div class="bar" style="border-bottom:1px solid var(--line);padding-bottom:8px"><b style="flex:1">${esc(nm(id))}</b><select data-role="${esc(id)}" style="width:auto">${['driver','admin','boss'].map(r=>`<option value="${r}" ${S.staff[id].role===r?'selected':''}>${r[0].toUpperCase()+r.slice(1)}</option>`).join('')}</select><button class="b alt sm" data-tdel="${esc(id)}">Delete</button></div>`).join(''):'<p class="empty" style="padding:8px 0">Nobody assigned yet. Unassigned people are drivers; the owner is boss.</p>';
  loadNames(ids);
 }
 
@@ -1389,7 +1395,7 @@ function drawJob(){
     if(nd<startOfDay(j.deliveredAt))return toast('The date cannot be before the delivery date');if(nd===startOfDay(cur))return toast('That is already the collect-by date');
     if(!await ask('Change collect-by date for bin '+j.binNo+' from '+fmtD(cur)+' to '+fmtD(nd)+'?','Yes, change'))return;
     try{await S.db.doc('jobs/'+j.id).update({dueAt:nd,hireDays:Math.round((nd-startOfDay(j.deliveredAt))/DAY),dueOrigAt:j.dueOrigAt||cur,dueNote:$('jDueWhy').value.trim(),dueChangedBy:S.me,dueChangedAt:Date.now(),remindedAt:null,remindedBy:null});toast('Collect-by date changed to '+fmtD(nd))}catch(err){toast('Could not change the date: '+(err?.message||'error'))}})}
-  $('jDel').addEventListener('click',async()=>{if(!await ask('Delete bin '+j.binNo+' ('+doT(j)+') and its payment record? This cannot be undone.','Yes, delete'))return;await S.db.doc('jobs/'+j.id).delete();S.db.doc('payments/'+j.id).delete().catch(()=>{});$('dlgJob').close()});
+  $('jDel').addEventListener('click',async()=>{if(!await askDel('bin '+j.binNo+' ('+doT(j)+') for '+(j.customerName||'unknown customer'),'The job and its payment record will be gone for everyone. This cannot be undone.'))return;await S.db.doc('jobs/'+j.id).delete();S.db.doc('payments/'+j.id).delete().catch(()=>{});$('dlgJob').close()});
  }
 }
 
@@ -1401,7 +1407,7 @@ $('cAdd').addEventListener('click',()=>openCust());
 $('fCust').addEventListener('submit',async e=>{e.preventDefault();const p=parsePin($('cuPin').value);
  const phone=$('cuPhone').value.trim(),data={name:$('cuName').value.trim(),address:$('cuAddr').value.trim(),payType:$('cuPay').value,termsDays:+$('cuTerms').value||0,lat:p?p.lat:null,lng:p?p.lng:null};
  try{let id=editCust?.id;if(id)await S.db.doc('customers/'+id).update(data);else{const ref=S.db.collection('customers').doc();id=ref.id;await ref.set({...data,createdAt:Date.now(),createdBy:S.me})}await savePhone(id,phone);$('dlgCust').close();toast('Customer saved')}catch{toast('Could not save customer')}});
-$('cuDel').addEventListener('click',async()=>{if(!editCust||!await ask('Delete customer '+editCust.name+'? Past jobs keep their name. This cannot be undone.','Yes, delete'))return;await S.db.doc('customers/'+editCust.id).delete();S.db.doc('contacts/'+editCust.id).delete().catch(()=>{});$('dlgCust').close()});
+$('cuDel').addEventListener('click',async()=>{if(!editCust||!await askDel('customer '+editCust.name,'Past jobs keep their name. This cannot be undone.'))return;await S.db.doc('customers/'+editCust.id).delete();S.db.doc('contacts/'+editCust.id).delete().catch(()=>{});$('dlgCust').close()});
 
 /* ---------- settings ---------- */
 $('fSize').addEventListener('submit',e=>{e.preventDefault();const v=$('zNew').value;sizeAdd(v,+$('zQty').value+yardOut(v))});
@@ -1422,14 +1428,14 @@ document.addEventListener('click',async e=>{
  if(t.dataset.yedit!=null){$('yardSet').dataset.edit='1';$('yardSet').innerHTML='';drawYardSet()}
  if(t.dataset.ycancel!=null){delete $('yardSet').dataset.edit;render()}
  if(t.dataset.ysave!=null)yardSave();
- if(t.dataset.zdel){if(await ask('Remove this bin size from the list? Jobs already logged keep their size.','Yes, remove'))sizeDel(t.dataset.zdel)}
+ if(t.dataset.zdel){const z=sizeList().find(z=>z.id===t.dataset.zdel);if(await askDel('bin size '+(z?.label||''),'It leaves the list and the yard stock count. Jobs already logged keep their size.'))sizeDel(t.dataset.zdel)}
  if(t.dataset.zsave){const v=document.querySelector(`[data-zin="${t.dataset.zsave}"]`).value,y=+document.querySelector(`[data-zqty="${t.dataset.zsave}"]`).value;sizeSave(t.dataset.zsave,v,y+yardOut(v))}
- if(t.dataset.rtdel){if(await ask('Remove RM '+(+t.dataset.rtdel).toFixed(2)+' from the Amount drop-down? Jobs already logged keep their amount.','Yes, remove'))rateDel(+t.dataset.rtdel)}
- if(t.dataset.ldel){if(await ask('Remove this lorry from the list? Jobs already logged keep their lorry number.','Yes, remove'))S.db.doc('lorries/'+t.dataset.ldel).delete().catch(()=>toast('Only admins and bosses can change lorries'))}
- if(t.dataset.sdel){if(await ask('Remove this dumping site from the list? Past collections keep the site name.','Yes, remove'))S.db.doc('sites/'+t.dataset.sdel).delete()}
+ if(t.dataset.rtdel){if(await askDel('rate RM '+(+t.dataset.rtdel).toFixed(2),'It leaves the Amount drop-down. Jobs already logged keep their amount.'))rateDel(+t.dataset.rtdel)}
+ if(t.dataset.ldel){if(await askDel('lorry '+(S.lorries.find(l=>l.id===t.dataset.ldel)?.no||''),'Drivers can no longer choose it. Jobs already logged keep their lorry number.'))S.db.doc('lorries/'+t.dataset.ldel).delete().catch(()=>toast('Only admins and bosses can change lorries'))}
+ if(t.dataset.sdel){if(await askDel('dumping site '+(S.sites.find(x=>x.id===t.dataset.sdel)?.name||''),'Drivers can no longer choose it. Past collections keep the site name.'))S.db.doc('sites/'+t.dataset.sdel).delete().catch(()=>toast('Only admins and bosses can change dumping sites'))}
  if(t.dataset.wa)openWa([t.dataset.wa]);
- if(t.dataset.rdel){if(await ask('Remove this WhatsApp reminder contact?','Yes, remove'))S.db.doc('reminders/'+t.dataset.rdel).delete()}
- if(t.dataset.tdel){if(await ask('Remove '+nm(t.dataset.tdel)+'? Their login is deleted and they can no longer log in. This cannot be undone.','Yes, remove'))S.db.doc('staff/'+t.dataset.tdel).delete()}
+ if(t.dataset.rdel){if(await askDel('WhatsApp contact '+(S.rems[t.dataset.rdel]?.name||''),'They will no longer be in the reminder list.'))S.db.doc('reminders/'+t.dataset.rdel).delete().catch(()=>toast('Could not delete the contact'))}
+ if(t.dataset.tdel){if(await askDel('staff login '+nm(t.dataset.tdel),'They can no longer log in. This cannot be undone.'))S.db.doc('staff/'+t.dataset.tdel).delete().catch(err=>toast(err?.message||'Could not delete this login'))}
  {const tl=e.target.closest('[data-tile]');if(tl){const k=tl.dataset.tile;if(k==='unpaid'&&isAdmin()){S.pfilt='unpaid';[...$('pFilt').children].forEach(b=>b.classList.toggle('on',b.dataset.f==='unpaid'));location.hash='#payments';return}S.filt=k==='unpaid'?'all':k;[...$('filt').children].forEach(b=>b.classList.toggle('on',b.dataset.f===S.filt));renderBoard();setMode('status');return}}
  {const pt=e.target.closest('[data-ptile]');if(pt){S.pfilt=pt.dataset.ptile;[...$('pFilt').children].forEach(b=>b.classList.toggle('on',b.dataset.f===S.pfilt));renderPays();$('pFilt').scrollIntoView({behavior:'smooth',block:'start'});return}}
  if(t.parentElement?.id==='filt'){S.filt=t.dataset.f;[...t.parentElement.children].forEach(b=>b.classList.toggle('on',b===t));renderBoard();setList(true)}
@@ -1602,6 +1608,11 @@ $('rOut').addEventListener('click',async e=>{const b=e.target.closest('button');
  else{try{await navigator.clipboard.writeText(tsvOf(t));toast('Table copied — paste into Excel or Sheets')}catch{toast('Copy was blocked')}}});
 
 /* in-page confirm (window.confirm is blocked) */
+/* red warning before anything is deleted; Cancel is first and focused, so an accidental tap or Enter deletes nothing */
+function askDel(what,note){return new Promise(res=>{const d=document.createElement('dialog');d.className='delwarn';d.setAttribute('role','alertdialog');d.setAttribute('aria-label','Delete '+what+'?');
+ d.innerHTML=`<div class="dwh"><span aria-hidden="true">⚠</span> Delete?</div><div class="db"><p class="dwt">You are about to delete <b>${esc(what)}</b>.</p><p class="dwn">${esc(note||'This cannot be undone.')}</p><div class="dwb"><button type="button" class="b alt" value="n">Cancel, keep it</button><button type="button" class="b dwy" value="y">Yes, delete</button></div></div>`;
+ const end=x=>{if(d.open)d.close();d.remove();res(x)};d.addEventListener('click',e=>{const b=e.target.closest('button');if(b)end(b.value==='y')});d.addEventListener('cancel',e=>{e.preventDefault();end(false)});
+ document.body.append(d);d.showModal();d.querySelector('[value=n]').focus()})}
 function ask(msg,yes){return new Promise(res=>{const d=document.createElement('dialog');d.innerHTML=`<div class="db"><p style="margin:0;font-weight:700">${esc(msg)}</p><div class="bar"><button class="b red" value="y">${esc(yes||'Yes')}</button><button class="b alt" value="n">Cancel</button></div></div>`;document.body.append(d);d.addEventListener('click',e=>{const b=e.target.closest('button');if(b){d.close();d.remove();res(b.value==='y')}});d.addEventListener('cancel',()=>{d.remove();res(false)});d.showModal()})}
 
 /* Export: all jobs, not only the visible filter */
