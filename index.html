@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1a56db">
-<title>RORO Delivery & Collection</title><meta name="roro-build" content="cfee5b008c"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="RORO"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script>/* RORO shared backend (Supabase) for the GitHub Pages copy.
+<title>RORO Delivery & Collection</title><meta name="roro-build" content="948ddba8df"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="RORO"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script>/* RORO shared backend (Supabase) for the GitHub Pages copy.
    Gives the app the same calls it uses inside Claude (db, user, assets, downloads),
    with username + password log-in and Driver / Admin / Boss levels.
    The database itself enforces the levels (row level security + a guard trigger). */
@@ -576,6 +576,13 @@ table th{border-bottom:1.5px solid var(--line)}
 #dCust option,#dSize option,#cPay option,#cAmtSel option,#xPay option,#xAmtSel option,#dLorry option{background:#fff;color:#111}
 /* thick yellow line on top of the title bar */
 html body>header,html body header{border-top:8px solid #facc15!important}
+/* delivery preview: the confirm button turns light blue while the driver checks the details */
+button.b.lite{background:linear-gradient(180deg,#bae6fd,#7dd3fc)!important;border-color:#38bdf8!important;color:#0c2a4d!important;opacity:1!important}
+#dlgPrev .db{padding-bottom:12px}#dlgPrev h4{margin:4px 0 0;font-size:15px;color:#7dd3fc}
+#dlgPrev .miss{color:#f87171;font-weight:700}
+#dlgPrev .thumb{max-width:120px;max-height:120px;margin:0}
+#dlgPrev .pvact{display:grid;gap:10px;position:sticky;bottom:0;background:var(--bg);padding:10px 0 calc(4px + env(safe-area-inset-bottom));z-index:2}
+#dlgPrev .pvact .b{width:100%;min-height:54px;font-size:17px}
 /* room below every page: nothing hides behind the bottom menu, and short lists can be scrolled up and stay there */
 main.wrap{padding-bottom:60px}
 @media(max-width:999px){main.wrap{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
@@ -1254,6 +1261,18 @@ $('dCust').addEventListener('change',()=>{pickCustomer();if($('dCust').value)$('
 $('dCustNew').addEventListener('input',()=>{if($('dCustNew').value.trim()&&$('dCust').value){$('dCust').value='';fillSwap()}});
 const xP=photoWidget('x',3);
 const dP=photoWidget('d',3,g=>{if(!dW.pos)dW.set(g,'From photo')});
+/* preview before saving a delivery: resolves true only on "Press to confirm" */
+function previewDelivery(o){return new Promise(res=>{const miss='<span class="miss">Not filled</span>',v=x=>x?esc(x):miss,opt=(l,x)=>x?`<dt>${l}</dt><dd>${esc(x)}</dd>`:'';
+ const pics=(w,alt)=>w.files.length?'<div class="shots" style="margin:0">'+w.files.map((f,i)=>`<img class="thumb" src="${f.url}" alt="${alt} ${i+1}">`).join('')+'</div>':'<span class="miss">No photo</span>';
+ const d=document.createElement('dialog');d.id='dlgPrev';d.setAttribute('aria-label','Check the delivery details');
+ d.innerHTML=`<div class="dh"><h3>Check the details</h3><button class="x" type="button" value="n" aria-label="Go back">×</button></div><div class="db">
+ <p class="hint" style="margin:0">Nothing is saved yet. Check everything, then press the light blue button.</p>
+ <dl><dt>Customer</dt><dd><b>${esc(o.customer)}</b>${o.isNew?' <span class="hint">(new customer)</span>':''}</dd><dt>RORO Bin No.</dt><dd><b>${v(o.bin)}</b></dd><dt>Bin size</dt><dd>${v(o.size)}</dd><dt>Lorry</dt><dd>${v(o.lorry)}</dd><dt>Site address</dt><dd>${v(o.addr)}</dd>${opt('Phone',o.phone)}<dt>Collect by</dt><dd>${fmtD(o.due)} <span class="hint">(${o.hire}-day hire)</span></dd><dt>Location</dt><dd>${o.pos?'GPS saved'+(o.pos.acc?' (±'+esc(o.pos.acc)+' m)':''):o.locText?esc(o.locText)+' <span class="hint">(typed, no GPS)</span>':'<span class="miss">No location</span>'}</dd>${opt('Notes',o.notes)}<dt>Bin photo</dt><dd>${pics(dP,'Bin at site')}</dd></dl>
+ ${o.swap?`<h4>Exchange: filled bin to collect</h4><dl><dt>Filled bin</dt><dd><b>${esc(o.swap.binNo)}</b></dd><dt>Take to</dt><dd>${v(o.swapSite)}</dd><dt>DO number</dt><dd>${v($('xDo').value.trim())}</dd><dt>Signed by</dt><dd>${v($('xSign').value.trim())}</dd><dt>Payment</dt><dd>${esc($('xPay').value)}</dd><dt>Amount</dt><dd>${$('xAmt').value===''?miss:rm(+$('xAmt').value)}</dd><dt>Signed DO</dt><dd>${pics(xP,'Signed DO')}</dd></dl>`:''}
+ <div class="pvact"><button class="b lite" type="button" value="y" id="pvOk">Press to confirm</button><button class="b alt" type="button" value="n">Go back and edit</button></div></div>`;
+ const end=x=>{if(d.open)d.close();d.remove();res(x)};
+ d.addEventListener('click',e=>{const b=e.target.closest('button');if(b)end(b.value==='y')});d.addEventListener('cancel',e=>{e.preventDefault();end(false)});
+ document.body.append(d);d.showModal();d.scrollTop=0;d.querySelector('.dh .x').blur()})}
 $('fDel').addEventListener('submit',async e=>{
  e.preventDefault();if(!S.db)return toast('Not connected yet');
  if($('dCust').value&&$('dSwapJob').value&&!$('xDo').value.trim()){$('xDo').focus();return toast('Enter the DO number for the filled bin')}
@@ -1265,7 +1284,10 @@ $('fDel').addEventListener('submit',async e=>{
  if($('dCust').value&&$('dSwapJob').value&&!xP.files.length&&!await ask('No photo of the chopped & signed DO for the filled bin. Save without proof of collection?'))return;
  let custId=$('dCust').value,cust=S.custs.find(c=>c.id===custId);const newName=$('dCustNew').value.trim();
  if(!cust&&!newName)return toast('Choose a customer or type a new name');
- const btn=$('dSave');btn.disabled=true;btn.textContent='Saving…';
+ const btn=$('dSave');{const h=Math.max(1,+$('dHire').value||7);btn.disabled=true;btn.classList.add('lite');btn.textContent='Check the details…';
+  const ok=await previewDelivery({customer:cust?cust.name:newName,isNew:!cust,bin:$('dBin').value.trim(),size:$('dSize').value,lorry:lorryNorm($('dLorry').value),addr:$('dAddr').value.trim(),phone:phoneOK()?$('dPhone').value.trim():'',hire:h,due:startOfDay(Date.now())+h*DAY,pos,locText:loc?.text||'',notes:$('dNotes').value.trim(),swap:cust&&$('dSwapJob').value?S.jobs.find(j=>j.id===$('dSwapJob').value&&j.status!=='collected'):null,swapSite:$('dSwapSite').selectedOptions[0]?.textContent||''});
+  if(!ok){btn.disabled=false;btn.classList.remove('lite');btn.textContent='Confirm delivery';return}}
+ btn.textContent='Saving…';
  try{
   if(!cust){const ref=S.db.collection('customers').doc();cust={name:newName,address:$('dAddr').value.trim(),payType:'',termsDays:30,...(pos?{lat:pos.lat,lng:pos.lng}:{}),createdAt:Date.now(),createdBy:S.me};await ref.set(cust);custId=ref.id;await savePhone(custId,$('dPhone').value.trim())}
   else{const up={},ad=$('dAddr').value.trim();if(pos&&cust.lat==null){up.lat=pos.lat;up.lng=pos.lng}if(ad&&!cust.address)up.address=ad;if(Object.keys(up).length)await S.db.doc('customers/'+custId).update(up);await savePhone(custId,$('dPhone').value.trim())}
@@ -1282,7 +1304,7 @@ $('fDel').addEventListener('submit',async e=>{
   $('fDel').reset();$('dSwapJob').dataset.pick='';dW.reset();dP.reset();xP.reset();xFor='';$('dMatch').hidden=true;$('dSize').value='';fillDeliverSelects();
   toast('Delivery saved — collect by '+fmtD(due)+swapMsg);S.filt='site';[...$('filt').children].forEach(b=>b.classList.toggle('on',b.dataset.f==='site'));S.pendMode='status';location.hash='#board';
  }catch(err){toast('Could not save: '+(err?.message||err?.code||'error'))}
- btn.disabled=false;btn.textContent='Confirm delivery';
+ btn.disabled=false;btn.classList.remove('lite');btn.textContent='Confirm delivery';
 });
 
 /* ---------- collection ---------- */
