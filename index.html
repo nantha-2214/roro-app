@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1a56db">
-<title>RORO Delivery & Collection</title><meta name="roro-build" content="3bbc43b1ce"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="RORO"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script>/* RORO shared backend (Supabase) for the GitHub Pages copy.
+<title>RORO Delivery & Collection</title><meta name="roro-build" content="9d3d0d3ed4"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="RORO"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script>/* RORO shared backend (Supabase) for the GitHub Pages copy.
    Gives the app the same calls it uses inside Claude (db, user, assets, downloads),
    with username + password log-in and Driver / Admin / Boss levels.
    The database itself enforces the levels (row level security + a guard trigger). */
@@ -688,7 +688,10 @@ html body>header,html body header{border-top:8px solid #facc15!important}
     <div><label for="dCustNew">New customer name</label><input id="dCustNew" placeholder="Only if not in the list"></div>
     <div class="full loc" id="dSwap" hidden><h3 style="margin:0 0 4px">Exchange (swap bin)</h3><p class="hint" style="margin:0 0 8px">Usual job: deliver this empty bin, collect the filled bin already at the customer, then drop the garbage at the landfill.</p>
      <label for="dSwapJob">Collect the filled bin at this customer</label><select id="dSwapJob"></select>
-     <div id="dSwapMore" style="margin-top:8px"><label for="dSwapSite">Take the garbage to (landfill)</label><select id="dSwapSite"></select></div></div>
+     <div id="dSwapMore" style="margin-top:8px"><label for="dSwapSite">Take the garbage to (landfill)</label><select id="dSwapSite"></select>
+     <div class="photo" style="margin-top:10px"><label style="margin-bottom:8px">Chopped & signed DO for the filled bin (proof of collection)</label>
+     <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><label class="b red" for="xCam">Snap with camera<input class="vh" id="xCam" type="file" accept="image/*" capture="environment"></label><label class="b alt" for="xGal">Upload from gallery<input class="vh" id="xGal" type="file" accept="image/*" multiple></label></div>
+     <div class="shots" id="xShots"></div><div class="hint">Issue the DO for the filled bin, get it chopped and signed, then snap it.</div></div></div></div>
     <div><label for="dDo">DO number</label><input id="dDo" required placeholder="DO-"></div>
     <div><label for="dBin">RORO Bin No.</label><input id="dBin" required placeholder="e.g. RB-014"></div>
     <div><label for="dSize">Bin size</label><select id="dSize"></select></div>
@@ -709,9 +712,9 @@ html body>header,html body header{border-top:8px solid #facc15!important}
     </div>
     <div class="full hint agps" id="dAuto">📍 GPS is saved automatically when you tap Confirm delivery.</div>
     <div class="full match" id="dMatch" hidden></div>
-    <div class="full"><div class="photo"><label style="margin-bottom:8px">Chopped & signed DO (proof of delivery)</label>
+    <div class="full"><div class="photo"><label style="margin-bottom:8px">Photo of RORO bin at site (proof of delivery)</label>
      <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><label class="b red" for="dCam">Snap with camera<input class="vh" id="dCam" type="file" accept="image/*" capture="environment"></label><label class="b alt" for="dGal">Upload from gallery<input class="vh" id="dGal" type="file" accept="image/*" multiple></label></div>
-     <div class="shots" id="dShots"></div><div class="hint" id="dPhotoHint">Snap the DO after the customer chops and signs it. Up to 3 photos, e.g. front and back.</div></div></div>
+     <div class="shots" id="dShots"></div><div class="hint" id="dPhotoHint">After the bin is rolled down, snap the bin together with the customer’s place. Up to 3 photos.</div></div></div>
     <div class="full"><label for="dNotes">Notes</label><textarea id="dNotes" rows="2" placeholder="Placement, access, waste type"></textarea></div>
     <div class="full"><button class="b red" id="dSave" type="submit">Confirm delivery</button></div>
    </div>
@@ -827,9 +830,9 @@ html body>header,html body header{border-top:8px solid #facc15!important}
   </div>
   <div><label for="cLorry">Lorry number</label><select id="cLorry"></select></div>
   <div><label for="cSite">Dumping site</label><select id="cSite"></select></div>
-  <div class="photo"><label style="margin-bottom:8px">Photo at collection (optional)</label>
+  <div class="photo"><label style="margin-bottom:8px">Chopped & signed DO (proof of collection)</label>
      <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><label class="b red" for="cCam">Snap with camera<input class="vh" id="cCam" type="file" accept="image/*" capture="environment"></label><label class="b alt" for="cGal">Upload from gallery<input class="vh" id="cGal" type="file" accept="image/*" multiple></label></div>
-     <div class="shots" id="cShots"></div><div class="hint" id="cPhotoHint">Snap the bin on the truck or the empty spot, or a signed collection slip.</div></div>
+     <div class="shots" id="cShots"></div><div class="hint" id="cPhotoHint">Issue the DO, get the customer to chop and sign it, then snap it. Up to 3 photos, e.g. front and back.</div></div>
   <div><label for="cNotes">Notes</label><textarea id="cNotes" rows="2"></textarea></div>
   <button class="b red" id="cSave">Collection done</button>
  </form>
@@ -1223,30 +1226,32 @@ function pickCustomer(){
 }
 $('dCust').addEventListener('change',()=>{pickCustomer();if($('dCust').value)$('dCustNew').value='';fillSwap()});
 $('dCustNew').addEventListener('input',()=>{if($('dCustNew').value.trim()&&$('dCust').value){$('dCust').value='';fillSwap()}});
+const xP=photoWidget('x',3);
 const dP=photoWidget('d',3,g=>{if(!dW.pos)dW.set(g,'From photo')});
 $('fDel').addEventListener('submit',async e=>{
  e.preventDefault();if(!S.db)return toast('Not connected yet');
  const loc=dW.value(),btn0=$('dSave');btn0.disabled=true;btn0.textContent='Getting GPS…';const ag=await autoGps();btn0.disabled=false;btn0.textContent='Confirm delivery';
  const pos=loc?.lat!=null?loc:ag;
  if(!loc&&!ag&&!await ask(dW.mode==='text'?'No location typed. Save without a delivery location?':'No GPS captured. Save without a delivery location? (You can switch to “Type location” instead.)'))return;
- if(!dP.files.length&&!await ask('No photo of the chopped & signed DO. Save without proof of delivery?'))return;
+ if(!dP.files.length&&!await ask('No photo of the RORO bin at the customer’s place. Save without proof of delivery?'))return;
+ if($('dCust').value&&$('dSwapJob').value&&!xP.files.length&&!await ask('No photo of the chopped & signed DO for the filled bin. Save without proof of collection?'))return;
  let custId=$('dCust').value,cust=S.custs.find(c=>c.id===custId);const newName=$('dCustNew').value.trim();
  if(!cust&&!newName)return toast('Choose a customer or type a new name');
  const btn=$('dSave');btn.disabled=true;btn.textContent='Saving…';
  try{
   if(!cust){const ref=S.db.collection('customers').doc();cust={name:newName,address:$('dAddr').value.trim(),payType:$('dPay').value,termsDays:30,...(pos?{lat:pos.lat,lng:pos.lng}:{}),createdAt:Date.now(),createdBy:S.me};await ref.set(cust);custId=ref.id;await savePhone(custId,$('dPhone').value.trim())}
   else{const up={},ad=$('dAddr').value.trim();if(pos&&cust.lat==null){up.lat=pos.lat;up.lng=pos.lng}if(ad&&!cust.address)up.address=ad;if(Object.keys(up).length)await S.db.doc('customers/'+custId).update(up);await savePhone(custId,$('dPhone').value.trim())}
-  const photoIds=await uploadAll(dP);
+  const photoIds=await uploadAll(dP),swapIds=$('dCust').value&&$('dSwapJob').value?await uploadAll(xP):[];
   const now=Date.now(),hire=Math.max(1,+$('dHire').value||7);
   const due=startOfDay(now)+hire*DAY;
   const swap=cust&&$('dSwapJob').value?S.jobs.find(j=>j.id===$('dSwapJob').value&&j.status!=='collected'):null;
-  await S.db.collection('jobs').doc().set({...(swap?{swapOfJobId:swap.id,swapOfBinNo:swap.binNo,swapOfDoNo:swap.doNo}:{}),doNo:$('dDo').value.trim(),binNo:$('dBin').value.trim(),binSize:$('dSize').value,lorryNo:lorryNorm($('dLorry').value),customerId:custId,customerName:cust.name,address:$('dAddr').value.trim(),payType:$('dPay').value,termsDays:cust.termsDays??30,amount:$('dAmt').value===''?null:+$('dAmt').value,signedBy:$('dSign').value.trim(),notes:$('dNotes').value.trim(),hireDays:hire,deliveredAt:now,dueAt:due,deliveredBy:S.me,deliveryLoc:pos||null,deliveryGps:ag||null,deliveryLocText:loc?.text||'',doPhotoId:photoIds[0]||null,doPhotoIds:photoIds,status:'delivered'});
+  await S.db.collection('jobs').doc().set({...(swap?{swapOfJobId:swap.id,swapOfBinNo:swap.binNo,swapOfDoNo:swap.doNo}:{}),doNo:$('dDo').value.trim(),binNo:$('dBin').value.trim(),binSize:$('dSize').value,lorryNo:lorryNorm($('dLorry').value),customerId:custId,customerName:cust.name,address:$('dAddr').value.trim(),payType:$('dPay').value,termsDays:cust.termsDays??30,amount:$('dAmt').value===''?null:+$('dAmt').value,signedBy:$('dSign').value.trim(),notes:$('dNotes').value.trim(),hireDays:hire,deliveredAt:now,dueAt:due,deliveredBy:S.me,deliveryLoc:pos||null,deliveryGps:ag||null,deliveryLocText:loc?.text||'',doPhotoId:photoIds[0]||null,doPhotoIds:photoIds,proofV:2,status:'delivered'});
   let swapMsg='';
   if(swap){const so=$('dSwapSite').selectedOptions[0];
-   try{await S.db.doc('jobs/'+swap.id).update({status:'collected',collectedAt:now,collectedBy:S.me,collectLoc:ag||pos||null,collectGps:ag||null,collectLocText:loc?.text||$('dAddr').value.trim(),collectPhotoId:null,collectPhotoIds:[],siteId:so?.value||'A',siteName:so?.textContent||'Dumping Site A',collectNotes:'Exchange: swapped with empty bin '+$('dBin').value.trim()+' (DO '+$('dDo').value.trim()+')',collectLorryNo:lorryNorm($('dLorry').value)});swapMsg=' · filled bin '+swap.binNo+' collected to '+(so?.textContent||'landfill')}
+   try{await S.db.doc('jobs/'+swap.id).update({status:'collected',collectedAt:now,collectedBy:S.me,collectLoc:ag||pos||null,collectLocText:loc?.text||$('dAddr').value.trim(),collectPhotoId:swapIds[0]||null,collectPhotoIds:swapIds,siteId:so?.value||'A',siteName:so?.textContent||'Dumping Site A',collectNotes:'Exchange: swapped with empty bin '+$('dBin').value.trim()+' (DO '+$('dDo').value.trim()+')',collectLorryNo:lorryNorm($('dLorry').value)});swapMsg=' · filled bin '+swap.binNo+' collected to '+(so?.textContent||'landfill')}
    catch(err){swapMsg=' · but bin '+swap.binNo+' was NOT marked collected: '+(err?.message||'error')}}
   try{localStorage.setItem('roro:lastLorry',lorryNorm($('dLorry').value))}catch{}
-  $('fDel').reset();syncAmt();$('dSwapJob').dataset.pick='';dW.reset();dP.reset();$('dMatch').hidden=true;$('dSize').value='';fillDeliverSelects();
+  $('fDel').reset();syncAmt();$('dSwapJob').dataset.pick='';dW.reset();dP.reset();xP.reset();$('dMatch').hidden=true;$('dSize').value='';fillDeliverSelects();
   toast('Delivery saved — collect by '+fmtD(due)+swapMsg);S.filt='site';[...$('filt').children].forEach(b=>b.classList.toggle('on',b.dataset.f==='site'));S.pendMode='status';location.hash='#board';
  }catch(err){toast('Could not save: '+(err?.message||err?.code||'error'))}
  btn.disabled=false;btn.textContent='Confirm delivery';
@@ -1268,10 +1273,11 @@ $('fCol').addEventListener('submit',async e=>{
  e.preventDefault();if(!colJob)return;
  const cl=cW.value();const b=$('cSave');b.disabled=true;b.textContent='Getting GPS…';const ag=await autoGps();b.disabled=false;b.textContent='Collection done';
  if(!cl&&!ag&&!await ask('No GPS and no collection location typed. Save without a collection location?'))return;
+ if(!cP.files.length&&!await ask('No photo of the chopped & signed DO. Save without proof of collection?'))return;
  b.disabled=true;b.textContent='Saving…';
  try{
   const photoIds=await uploadAll(cP);
-  await S.db.doc('jobs/'+colJob.id).update({status:'collected',collectedAt:Date.now(),collectedBy:S.me,collectLoc:ag||null,collectGps:ag||null,collectLocText:cl?.text||'',collectPhotoId:photoIds[0]||null,collectPhotoIds:photoIds,siteId:$('cSite').value,siteName:$('cSite').selectedOptions[0]?.textContent||'',collectNotes:$('cNotes').value.trim(),collectLorryNo:lorryNorm($('cLorry').value)});try{localStorage.setItem('roro:lastLorry',lorryNorm($('cLorry').value))}catch{}
+  await S.db.doc('jobs/'+colJob.id).update({status:'collected',collectedAt:Date.now(),collectedBy:S.me,collectLoc:ag||null,collectLocText:cl?.text||'',collectPhotoId:photoIds[0]||null,collectPhotoIds:photoIds,siteId:$('cSite').value,siteName:$('cSite').selectedOptions[0]?.textContent||'',collectNotes:$('cNotes').value.trim(),collectLorryNo:lorryNorm($('cLorry').value)});try{localStorage.setItem('roro:lastLorry',lorryNorm($('cLorry').value))}catch{}
   $('dlgCol').close();toast('Collection confirmed');
  }catch(err){toast('Could not save: '+(err?.message||err?.code||'error'))}
  b.disabled=false;b.textContent='Collection done';
@@ -1291,7 +1297,7 @@ function drawJob(){
  <div class="tl"><div class="on"><b>Delivered</b> ${fmtDT(j.deliveredAt)} · ${esc(nm(j.deliveredBy))}</div><div class="${j.status==='collected'?'on':''}"><b>${j.status==='collected'?'Collected':'Collect by'}</b> ${j.status==='collected'?fmtDT(j.collectedAt)+' · '+esc(nm(j.collectedBy))+' → '+esc(j.siteName):fmtD(j.dueAt)+' <span class="day '+s.cls+'" style="font-size:15px;display:inline">'+esc(s.small)+'</span>'}</div><div class="${p.status==='paid'?'on':''}"><b>${p.status==='paid'?'Paid':'Payment'}</b> ${p.status==='paid'?fmtD(p.paidAt)+' · '+esc(p.method||'')+' · confirmed by '+esc(nm(p.confirmedBy)):'Not confirmed yet'}</div></div>
  <dl><dt>Customer</dt><dd>${esc(j.customerName)}${phoneOf(j.customerId)?' · '+esc(phoneOf(j.customerId)):''}</dd><dt>Address</dt><dd>${esc(j.address)||'–'}</dd><dt>Bin</dt><dd>${esc(j.binNo)} · ${esc(j.binSize)}</dd><dt>Lorry</dt><dd>${esc(j.lorryNo)||'–'}${j.collectLorryNo&&j.collectLorryNo!==j.lorryNo?' (collected by '+esc(j.collectLorryNo)+')':''}</dd><dt>Collect by</dt><dd>${fmtD(j.dueAt||j.deliveredAt+7*DAY)} <span class="hint">(${Math.round(((j.dueAt||j.deliveredAt+7*DAY)-startOfDay(j.deliveredAt))/DAY)}-day hire)</span>${j.dueOrigAt&&j.dueOrigAt!==j.dueAt?`<br><span class="hint">Changed from ${fmtD(j.dueOrigAt)}${j.dueNote?' · '+esc(j.dueNote):''}${j.dueChangedBy?' · by '+esc(nm(j.dueChangedBy)):''}</span>`:''}</dd>${j.status==='collected'?`<dt>Days on site</dt><dd>${Math.max(1,Math.round((startOfDay(j.collectedAt)-startOfDay(j.deliveredAt))/DAY))} day(s)${j.collectedAt<startOfDay(j.dueAt||j.deliveredAt+7*DAY)?' · collected early':j.collectedAt>=startOfDay(j.dueAt||j.deliveredAt+7*DAY)+DAY?' · collected late':' · on the due day'}</dd>`:''}${j.swapOfBinNo?`<dt>Exchange</dt><dd>Swapped with filled bin ${esc(j.swapOfBinNo)} (DO ${esc(j.swapOfDoNo||'')}) — collected to landfill on delivery</dd>`:''}<dt>Signed by</dt><dd>${esc(j.signedBy)||'–'}</dd><dt>Payment</dt><dd>${esc(j.payType)} · ${rm(j.amount??p.amount)}${j.payType==='Terms'?' · due '+fmtD(termsDue(j)):''}${p.status==='paid'&&p.amount!=null?' · received '+rm(p.amount):''}</dd>
  <dt>Delivery location</dt><dd>${locLine(j.deliveryLoc,j.deliveryLocText,j.id,'d')}</dd><dt>Collection location</dt><dd>${j.status==='collected'?(j.collectLocText?esc(j.collectLocText)+(j.collectLoc?'<br>':''):'')+(j.collectLoc?locLine(j.collectLoc,'',j.id,'c'):j.collectLocText?'':'<span class="hint">Not captured</span>')+(gap?(gapM>300?`<br><b style="color:#ef4444">⚠ Collected ${gap} from the delivery spot</b>`:` <span class="hint">· ${gap} from delivery point</span>`):''):'–'}</dd><dt>Notes</dt><dd>${esc([j.notes,j.collectNotes].filter(Boolean).join(' / '))||'–'}</dd></dl>
- <div class="grid"><div><label>Signed DO</label>${imgs(j.doPhotoIds,j.doPhotoId,'Signed DO')}</div><div><label>At collection</label>${imgs(j.collectPhotoIds,j.collectPhotoId,'Collection photo')}</div></div>
+ <div class="grid"><div><label>${j.proofV===2?'Bin at site (proof of delivery)':'Signed DO'}</label>${imgs(j.doPhotoIds,j.doPhotoId,j.proofV===2?'Bin at site':'Signed DO')}</div><div><label>${j.proofV===2?'Signed DO (proof of collection)':'At collection'}</label>${imgs(j.collectPhotoIds,j.collectPhotoId,j.proofV===2?'Signed DO':'Collection photo')}</div></div>
  ${isAdmin()&&j.status!=='collected'?`<form id="fDue" class="loc"><h3>Change collect-by date</h3><p class="hint" style="margin-top:0">If the customer asks for collection earlier (or later), set the new date. Overdue alerts, WhatsApp reminders and reports follow the new date.</p><div class="grid">
   <div><label for="jDue">New collect-by date</label><input id="jDue" type="date" required></div>
   <div><label for="jDueWhy">Reason</label><input id="jDueWhy" value="Customer request"></div></div>
@@ -1469,8 +1475,8 @@ function renderReports(){
  if(R.tab==='drivers'){
   const ids=[...new Set([...del.map(j=>j.deliveredBy),...col.map(j=>j.collectedBy)])];
   const rows=ids.map(id=>{const d=del.filter(j=>j.deliveredBy===id),c=col.filter(j=>j.collectedBy===id);
-   return [nm(id),d.length,c.length,pct(c.filter(onTime).length,c.length),d.filter(j=>!hasLoc(j,'delivery')).length+c.filter(j=>!hasLoc(j,'collect')).length,d.filter(j=>!(j.doPhotoIds?.length||j.doPhotoId)).length]}).sort((a,b)=>(b[1]+b[2])-(a[1]+a[2]));
-  RT.drivers={key:'drivers',title:'Driver performance',cols:['Driver','Deliveries','Collections','On time','Missing location','Missing DO photo'],num:[1,2,3,4,5],rows,total:['Total',del.length,col.length,pct(col.filter(onTime).length,col.length),rows.reduce((s,r)=>s+r[4],0),rows.reduce((s,r)=>s+r[5],0)]};
+   return [nm(id),d.length,c.length,pct(c.filter(onTime).length,c.length),d.filter(j=>!hasLoc(j,'delivery')).length+c.filter(j=>!hasLoc(j,'collect')).length,d.filter(j=>!(j.doPhotoIds?.length||j.doPhotoId)).length,c.filter(j=>j.proofV===2&&!(j.collectPhotoIds?.length||j.collectPhotoId)).length]}).sort((a,b)=>(b[1]+b[2])-(a[1]+a[2]));
+  RT.drivers={key:'drivers',title:'Driver performance',cols:['Driver','Deliveries','Collections','On time','Missing location','Missing delivery photo','Missing signed DO'],num:[1,2,3,4,5,6],rows,total:['Total',del.length,col.length,pct(col.filter(onTime).length,col.length),rows.reduce((s,r)=>s+r[4],0),rows.reduce((s,r)=>s+r[5],0),rows.reduce((s,r)=>s+r[6],0)]};
   h+=table(RT.drivers);loadNames(ids);
  }
  if(R.tab==='customers'){
